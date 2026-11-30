@@ -1,4 +1,4 @@
-DE
+#DE
 
 # Sicherheitsrichtlinie
 
@@ -57,7 +57,7 @@ Diese Richtlinie gilt für die offizielle SkyGames-Website und die von SkyGames 
 
 
 
-EN
+#EN
 
 # Security Policy
 
