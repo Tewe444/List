@@ -1,6 +1,6 @@
 DE
 
-# Sicherheitsrichtlinie
+# DE – Sicherheitsrichtlinie
 
 ## Über SkyGames
 
@@ -49,14 +49,23 @@ Diese Richtlinie gilt für die offizielle SkyGames-Website und die von SkyGames 
 
 **Stand: 30. November 2026**
 
-#EN
-## Security Policy
 
-### About SkyGames
+
+
+
+
+
+
+
+EN
+
+# EN – Security Policy
+
+## About SkyGames
 
 SkyGames is a non-commercial, publicly viewable project by **Studio SkyGames**. The website and its content are currently under development. SkyGames does not currently generate any income; its services are free of charge.
 
-### Copying and Further Use
+## Copying and Further Use
 
 Copying, publishing or reusing parts of the website, source code, texts, graphics, games or designs is only permitted under the following conditions:
 
@@ -71,7 +80,7 @@ Commercial use, selling the content or any exception to these conditions require
 
 These conditions are not a complete open-source license. If individual files or third-party components have their own license, that license takes precedence.
 
-### Reporting Security Issues
+## Reporting Security Issues
 
 If you discover a security vulnerability, privacy issue or another security-related problem, please report it confidentially by email to:
 
@@ -87,13 +96,13 @@ Please provide as much detail as possible:
 
 Please do not publicly disclose the vulnerability and do not use it to modify or delete data or access other people’s data. Test only as far as necessary to confirm the issue.
 
-### Handling Reports
+## Handling Reports
 
 We will try to review reports promptly and confirm receipt by email. Depending on the severity of the issue, we may temporarily disable the affected feature, publish a fix or request further information.
 
 As SkyGames is still under development, not every issue can be fixed immediately. We appreciate reports that are submitted responsibly and without causing harm to other people.
 
-### Scope
+## Scope
 
 This policy applies to the official SkyGames website and content operated by SkyGames. External websites, services and third-party components may have their own security policies.
 
