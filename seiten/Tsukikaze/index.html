@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="../../agb-guard.js"></script>
+<script src="../../sky-challenges.js"></script>
+<title>Tsukikaze</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600;800&family=Noto+Serif+JP:wght@300;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/styles.css">
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","rapier":"https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/rapier.es.js"}}
+</script>
+</head>
+<body class="menu">
+<canvas id="c"></canvas>
+<div id="fade"></div>
+<div id="skipFade" aria-hidden="true"></div>
+<div id="lids"><i class="t"></i><i class="b"></i></div>
+<div class="lb" id="lbTop"></div><div class="lb" id="lbBot"></div>
+<div id="sub"><div id="subName"></div><div id="subText"></div></div>
+<div id="skipHint"><span>Überspringen</span><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="4"/><circle id="skipRing" cx="32" cy="32" r="26" fill="none" stroke="#d8b46a" stroke-width="4" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36" transform="rotate(90 32 32)"/><text x="32" y="40" text-anchor="middle" font-size="24" font-weight="700" fill="#fff" font-family="Arial,sans-serif">X</text></svg></div>
+<div id="choices"></div>
+<div id="qte" class="hidden"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="rgba(0,0,0,.45)" stroke="rgba(255,255,255,.15)" stroke-width="5"/><circle id="qteRing" cx="60" cy="60" r="52" fill="none" stroke="#d8b46a" stroke-width="5" stroke-dasharray="326.7" stroke-dashoffset="0" transform="rotate(-90 60 60)" stroke-linecap="round"/></svg><div class="key" id="qteKey">E</div><div class="lbl" id="qteLbl">Drücken</div></div>
+<div id="titleCard"><div class="pre" id="tcPre">SKY GAMES PRESENT</div><div class="jp">月風</div><div class="en">TSUKIKAZE</div><div class="by" id="tcBy">EIN SPIEL VON VALLE</div><div class="seal">風</div></div>
+<div id="splash"><div class="logo">SKY <span>GAMES</span></div><div class="p">PRESENT</div><div class="title">月風 · TSUKIKAZE</div><div class="by">EIN SPIEL VON VALLE</div></div>
+<div id="hud">
+  <div id="tags"></div><div id="dmgNums"></div><div id="lockMark"></div><div id="crosshair"></div>
+  <div id="mission"><div class="k" id="mKind">Hauptmission</div><div class="t" id="mTitle">—</div><div class="o" id="mObj">—</div></div>
+  <div id="compass"></div>
+  <div id="money">⛁ <b id="moneyV">0</b> Mon</div><div id="clock"></div>
+  <div id="region"><div class="a" id="regA"></div><div class="b" id="regB"></div></div>
+  <div id="banner"><div class="a" id="banA"></div><div class="b" id="banB"></div><div class="line"></div></div>
+  <div id="hint"></div><div id="notifs"></div><div id="prompt"></div>
+  <div id="bossBar"><div class="n" id="bossName"></div><div class="barWrap"><div class="barFill" id="bossFill"></div></div><div class="barWrap" style="height:4px"><div class="barFill" id="bossPoise"></div></div></div>
+  <div id="breath"><i id="breathFill"></i></div>
+  <div id="honorMeter" title="Ehre / Schatten"><i id="honorMark"></i></div>
+  <div id="chatLog"></div><div id="netList"></div>
+  <div id="bars">
+    <div id="resolve"><i></i><i></i><i></i><span class="lvl" id="lvlTxt"></span></div>
+    <div class="barWrap"><div class="barFill" id="hpLag"></div><div class="barFill" id="hpFill"></div></div>
+    <div class="barWrap" style="height:5px"><div class="barFill" id="stFill"></div></div>
+    <div class="barWrap" id="breathBar" style="height:4px;opacity:0;transition:opacity .4s;margin-top:3px"><div class="barFill" style="background:#6ac8f0;width:100%"></div></div>
+    <div class="barWrap" style="height:4px"><div class="barFill" id="kiFill"></div></div>
+  </div>
+  <div id="weaponHud"></div>
+  <canvas id="mini" width="380" height="380"></canvas>
+</div>
+<div id="touch" class="hidden"></div>
+<div id="screens"></div>
+<div id="dlg" class="hidden"><div class="n" id="dlgName"></div><div class="tx" id="dlgText"></div><div class="opts" id="dlgOpts"></div></div>
+<div id="loading" class="screen"><div class="t mincho">月風</div><div class="s">TSUKIKAZE</div><div id="loadBar"><i></i></div><div id="loadTxt">Die Insel erwacht …</div><div id="loadTip"></div></div>
+<div id="scWrap"></div>
+<div id="fps"></div><div id="dev"></div>
+<div id="err"></div>
+<div id="sg-intro" style="position:fixed;inset:0;z-index:9999;background:#000;display:flex;align-items:center;justify-content:center;transition:opacity .6s,background-color .5s;cursor:pointer">
+      <svg viewBox="0 0 680 560" style="width:min(100vw,121vh);height:min(82vw,100vh);display:block;overflow:visible" aria-label="Sky Games">
+        <defs><g id="sg-pshape">
+          <path d="M0,-110 C14,-110 16,-90 16,-70 L14,95 L0,115 L-14,95 L-16,-70 C-16,-90 -14,-110 0,-110Z"/>
+          <path d="M-15,-15 L-112,38 L-112,54 L-15,28Z M15,-15 L112,38 L112,54 L15,28Z"/>
+          <path d="M-12,82 L-50,106 L-50,116 L-12,102Z M12,82 L50,106 L50,116 L12,102Z"/>
+        </g></defs>
+        <rect x="150" y="70" width="380" height="380" rx="70" fill="#000" stroke="#fff" stroke-width="16"/>
+        <text x="340" y="516" text-anchor="middle" style="fill:#fff;font:700 32px Arial,Helvetica,sans-serif;letter-spacing:1px">Sky Games</text>
+        <g id="sg-plane" transform="translate(800,700) rotate(-45) scale(0.95)">
+          <g fill="#fff" stroke="#8A8A8A" stroke-width="7">
+            <rect x="-62" y="-2" width="14" height="26" rx="7"/><rect x="-92" y="14" width="14" height="26" rx="7"/>
+            <rect x="48" y="-2" width="14" height="26" rx="7"/><rect x="78" y="14" width="14" height="26" rx="7"/>
+          </g>
+          <use href="#sg-pshape" fill="#fff" stroke="#8A8A8A" stroke-width="7" stroke-linejoin="round"/>
+        </g>
+        <g id="sg-sun" transform="translate(264,184) scale(1)">
+          <circle r="42" fill="#FFB000" stroke="#F59E00" stroke-width="6"/>
+          <g id="sg-rays" stroke="#F59E00" stroke-width="6" stroke-linecap="round"></g>
+        </g>
+      </svg>
+    </div>
+    <div id="sg-loader" style="position:fixed;left:16px;bottom:16px;z-index:10000;display:flex;align-items:center;gap:9px;opacity:0;pointer-events:none;color:#5C3600;font:15px Arial,Helvetica,sans-serif">
+      <span>Loading</span>
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" fill="none" stroke="#5C3600" stroke-opacity="0.2" stroke-width="3.5"/>
+        <path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="#5C3600" stroke-width="3.5" stroke-linecap="round">
+          <animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.9s" repeatCount="indefinite"/>
+        </path>
+      </svg>
+    </div>
+    <script>
+    (function(){
+      var root=document.getElementById("sg-intro"),ns="http://www.w3.org/2000/svg",rays=document.getElementById("sg-rays");
+      for(var k=0;k<16;k++){var a=k*Math.PI/8,m=k%2===0,r1=m?54:56,r2=m?76:68,l=document.createElementNS(ns,"line");
+        l.setAttribute("x1",(Math.cos(a)*r1).toFixed(1));l.setAttribute("y1",(Math.sin(a)*r1).toFixed(1));
+        l.setAttribute("x2",(Math.cos(a)*r2).toFixed(1));l.setAttribute("y2",(Math.sin(a)*r2).toFixed(1));rays.appendChild(l);}
+      var plane=document.getElementById("sg-plane"),sun=document.getElementById("sg-sun"),loader=document.getElementById("sg-loader");
+      var T_FLY=1800,T_PAUSE=500,T_GROW=2600,T_FADE=500,TOTAL=T_FLY+T_PAUSE+T_GROW,HOLD=700,t0=null,done=false;
+      function eo(t){return 1-Math.pow(1-t,3)} function ei(t){return t*t*t}
+      function finish(){if(done)return;done=true;window.removeEventListener("keydown",onKey,true);root.style.opacity="0";root.style.pointerEvents="none";loader.style.opacity="0";setTimeout(function(){root.remove();loader.remove()},650)}
+      function frame(now){if(done)return;if(t0===null)t0=now;var e=now-t0,p=eo(Math.min(e/T_FLY,1));
+        plane.setAttribute("transform","translate("+(800-352*p).toFixed(1)+","+(700-330*p).toFixed(1)+") rotate(-45) scale(0.95)");
+        var g=Math.max(0,Math.min((e-T_FLY-T_PAUSE)/T_GROW,1));sun.setAttribute("transform","translate(264,184) scale("+(1+17*ei(g)).toFixed(3)+")");
+        if(g>0.72)root.style.backgroundColor="#FFB000";
+        loader.style.opacity=Math.max(0,Math.min((e-TOTAL)/T_FADE,1)).toFixed(2);
+        if(e<TOTAL+T_FADE+HOLD)requestAnimationFrame(frame);else finish();}
+      root.addEventListener("click",finish);function onKey(ev){if(!done&&(ev.code==="Escape"||ev.code==="Space"||ev.code==="Enter")){ev.stopImmediatePropagation();ev.preventDefault();finish()}}window.addEventListener("keydown",onKey,true);
+      requestAnimationFrame(frame);
+    })();
+    </script>
+<script type="module" src="./js/loader.js"></script>
+</body></html>

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Websites & Games</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- TOAST CONTAINER FÜR POP-UPS RECHTS UNTEN -->
+<div id="toast-container"></div>
+
+<div id="agb-modal" class="modal-overlay hidden">
+  <div class="modal-card agb-card" role="dialog" aria-modal="true" aria-labelledby="agb-titel">
+    <h2 id="agb-titel">AGBs akzeptieren</h2>
+    <div id="agb-text" class="agb-text" tabindex="0" role="region" aria-label="Allgemeine Geschäftsbedingungen">
+      <h3>Allgemeine Geschäftsbedingungen für SkyGames</h3>
+      <p><strong>Anbieter:</strong> <strong>[Name und vollständige ladungsfähige Anschrift eintragen]</strong>. Kontakt: <a class="agb-email" href="mailto:skygamesmain@gmail.com">skygamesmain@gmail.com</a>. Name und Anschrift müssen vor Veröffentlichung ergänzt werden.</p>
+      <h4>§ 1 Geltungsbereich und Zustimmung</h4>
+      <p>Diese AGB gelten für die Website SkyGames sowie die dort bereitgestellten Spiele, Anwendungen und sonstigen Inhalte. Sie werden für die Nutzung eines Spiels einbezogen, wenn du den vollständigen Text zur Kenntnis nehmen kannst und ausdrücklich auf „Akzeptieren“ klickst. Ohne Zustimmung kannst du die Spiele nicht starten. Die Zustimmung wird in diesem Browser gespeichert und kann über die Einstellungen widerrufen werden.</p>
+      <h4>§ 2 Angebot und Kosten</h4>
+      <p>SkyGames stellt Browser-Spiele und Webseiten zur privaten Nutzung bereit. Die Angebote sind nach dem derzeitigen Stand kostenlos; es gibt über SkyGames keine kostenpflichtigen Abonnements, Einsätze oder Echtgeldgewinne. Entstehen bei einem Drittanbieter Kosten oder gelten dort zusätzliche Bedingungen, müssen diese vor der Nutzung gesondert geprüft werden.</p>
+      <p>Es besteht kein Anspruch auf ein bestimmtes Spiel, eine bestimmte Funktion, einen Spielstand oder eine dauerhafte Verfügbarkeit. Einzelne Inhalte können sich noch in Entwicklung oder Beta befinden und Fehler enthalten.</p>
+      <h4>§ 3 Technische Voraussetzungen und Spielstände</h4>
+      <p>Für die Nutzung benötigst du ein geeignetes Gerät, einen aktuellen Browser und eine Internetverbindung, soweit das jeweilige Angebot dies erfordert. Funktionen können je nach Gerät, Browser oder Betriebssystem unterschiedlich arbeiten. Spielstände und Einstellungen können lokal im Browser gespeichert werden. Das Löschen von Browserdaten, ein Gerätewechsel oder technische Fehler können diese Daten entfernen.</p>
+      <h4>§ 4 Zulässige Nutzung</h4>
+      <p>Du darfst SkyGames nur im Rahmen der Gesetze und dieser AGB verwenden. Untersagt sind Angriffe, Cheats, Exploits, Manipulationen oder automatisierte Zugriffe, die Spiele oder Dienste stören; das Umgehen technischer Schutzmaßnahmen oder der Versuch, Systeme oder Daten unbefugt zu erreichen; Schadsoftware, Phishing, Betrug sowie rechtswidrige oder die Rechte anderer verletzende Nutzung; und rechtswidrige, beleidigende, diskriminierende, bedrohende oder sonst unzulässige Inhalte in Funktionen, in denen eigene Inhalte oder Nachrichten möglich sind.</p>
+      <h4>§ 5 Online-Spiele und Verhalten gegenüber anderen</h4>
+      <p>Online- und Mehrspielerfunktionen können von anderen Teilnehmenden und deren Verbindung abhängen. Verhalte dich fair und respektvoll. Gib in öffentlichen Räumen keine vertraulichen oder unnötigen persönlichen Informationen weiter. Für eigene Nachrichten und Inhalte bist du selbst verantwortlich.</p>
+      <p>Bei Peer-to-Peer-Verbindungen können andere Teilnehmende technische Verbindungsdaten, insbesondere deine IP-Adresse, erkennen. Die Einzelheiten können je nach Spiel und eingesetzter Technik abweichen; beachte deshalb zusätzliche Hinweise im jeweiligen Spiel.</p>
+      <h4>§ 6 Drittanbieter und externe Inhalte</h4>
+      <p>Einzelne Spiele oder Funktionen können externe Websites, Bibliotheken, Hosting-, Netzwerk- oder Mediendienste verwenden. Für deren Angebote gelten zusätzlich die Bedingungen und Datenschutzhinweise der jeweiligen Anbieter. SkyGames kontrolliert weder alle externen Inhalte noch deren Verfügbarkeit und kann dort gespeicherte Daten nicht für dich ändern oder löschen.</p>
+      <h4>§ 7 Rechte an Inhalten</h4>
+      <p>Sofern nicht ausdrücklich anders angegeben, bleiben Rechte an Software, Texten, Grafiken, Logos und Designs bei den jeweiligen Rechteinhabern. Du darfst Inhalte nur im Rahmen dieser AGB, der jeweiligen Lizenz und der gesetzlichen Erlaubnisse nutzen. Open-Source- und Drittanbieter-Komponenten können eigenen Lizenzbedingungen unterliegen.</p>
+      <h4>§ 8 Verfügbarkeit, Änderungen und Wartung</h4>
+      <p>SkyGames kann Wartungsarbeiten durchführen und Spiele oder Funktionen aktualisieren, ändern, vorübergehend deaktivieren oder einstellen. Wir bemühen uns um einen funktionsfähigen Betrieb, versprechen aber keine ununterbrochene oder fehlerfreie Verfügbarkeit. Zwingende gesetzliche Ansprüche bleiben davon unberührt.</p>
+      <h4>§ 9 Sperrung bei Missbrauch</h4>
+      <p>Bei einem erheblichen oder wiederholten Verstoß gegen diese AGB können wir den betroffenen Zugang oder einzelne Funktionen vorübergehend einschränken oder sperren, soweit dies zum Schutz des Dienstes oder anderer Personen erforderlich und gesetzlich zulässig ist. Gesetzliche Rechte bleiben bestehen.</p>
+      <h4>§ 10 Datenschutz und Löschen gespeicherter Daten</h4>
+      <p>Informationen über personenbezogene Daten, deren Zwecke, Rechtsgrundlagen, Empfänger und Speicherdauer gehören in die Datenschutzerklärung. Diese AGB ersetzen sie nicht. Eine gesonderte Einwilligung kann erforderlich sein, etwa für optionale Online- oder Drittanbieterfunktionen.</p>
+      <p>Wenn du in den SkyGames-Einstellungen gespeicherte Daten löschst, löschen wir die SkyGames-Daten, die in diesem Browser für unsere Website gespeichert sind, darunter Spielstände, Einstellungen, AGB-Zustimmung und Kalenderfortschritt. Die Löschung betrifft nicht Daten, die ein Drittanbieter auf seinen eigenen Systemen gespeichert hat. Solche Daten musst du beim jeweiligen Drittanbieter löschen lassen.</p>
+      <h4>§ 11 Minderjährige</h4>
+      <p>Die Nutzung muss im Rahmen des geltenden Jugendmedienschutzes erfolgen. Minderjährige sollen die Angebote nur mit Zustimmung ihrer Eltern oder Erziehungsberechtigten nutzen, soweit dies nach den Umständen oder den gesetzlichen Vorschriften erforderlich ist.</p>
+      <h4>§ 12 Haftung</h4>
+      <p>Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit, bei Schäden aus der Verletzung von Leben, Körper oder Gesundheit sowie in allen weiteren Fällen, in denen das Gesetz eine unbeschränkte Haftung vorschreibt. Bei leicht fahrlässiger Verletzung einer wesentlichen Vertragspflicht ist die Haftung auf den bei Vertragsschluss vorhersehbaren, typischerweise eintretenden Schaden begrenzt. Im Übrigen gelten die gesetzlichen Haftungsregeln. Diese Regelung schränkt keine zwingenden Verbraucherrechte ein.</p>
+      <h4>§ 13 Änderungen dieser AGB</h4>
+      <p>Änderungen gelten für die Zukunft. Bei wesentlichen Änderungen bitten wir dich vor der weiteren Nutzung erneut um Zustimmung. Für die weitere Nutzung gilt dann die zu diesem Zeitpunkt angezeigte Fassung.</p>
+      <h4>§ 14 Anwendbares Recht und Schlussregeln</h4>
+      <p>Es gilt deutsches Recht, soweit dadurch zwingende Verbraucherschutzvorschriften des Staates deines gewöhnlichen Aufenthalts nicht ausgeschlossen werden. Sollten einzelne Bestimmungen unwirksam sein, gelten an ihrer Stelle die gesetzlichen Vorschriften; die übrigen AGB bleiben unberührt.</p>
+      <p><strong>Stand: 30. November 2026</strong></p>
+    </div>
+    <div class="modal-buttons">
+      <button class="modal-btn primary agb-accept-btn" id="agb-accept" onclick="akzeptiereAgb()" disabled hidden aria-live="polite">Akzeptieren</button>
+    </div>
+  </div>
+</div>
+
+<!-- INFO POPUP -->
+<div id="info-modal" class="modal-overlay hidden">
+  <div class="modal-card">
+    <h2 id="modal-titel">Hinweis</h2>
+    <p id="modal-text">Möchtest du diese Seite jetzt öffnen?</p>
+    <div class="modal-buttons">
+      <button class="modal-btn secondary" onclick="schliesseInfo()">Abbrechen</button>
+      <button class="modal-btn primary" onclick="bestaetigeWeiterleitung()">Öffnen</button>
+    </div>
+  </div>
+</div>
+
+<!-- DOWNLOAD-AUSWAHL: erscheint nur, wenn es mehrere Systeme gibt -->
+<div id="download-modal" class="modal-overlay hidden" onclick="if(event.target===this)schliesseDownload()">
+  <div class="modal-card">
+    <h2 id="download-titel">Download</h2>
+    <p>Für welches System?</p>
+    <div class="download-wahl" id="download-wahl"></div>
+    <div class="modal-buttons">
+      <button class="modal-btn secondary" onclick="schliesseDownload()">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
+<!-- SUPPORT: runder Button unten links, öffnet den Support-Chat (Ordner support/) -->
+<a id="support-btn" class="support-btn" href="support/index.html" aria-label="Support-Chat öffnen" title="Support">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.6"/><rect x="17" y="13" width="4" height="6" rx="1.6"/><path d="M20 19v.5a2.5 2.5 0 0 1-2.5 2.5H14"/><rect x="10.5" y="20.5" width="4" height="3" rx="1.5"/></svg>
+</a>
+
+<button id="settings-btn" class="settings-btn" type="button" onclick="oeffneEinstellungen()" aria-label="Einstellungen öffnen" title="Einstellungen">⚙</button>
+<a id="calendar-btn" class="calendar-btn" href="sky-kalender.html" aria-label="Weihnachtskalender öffnen" title="Weihnachtskalender">🎄</a>
+
+<div id="settings-modal" class="modal-overlay hidden" onclick="if(event.target===this)schliesseEinstellungen()">
+  <div class="modal-card settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-titel">
+    <h2 id="settings-titel">Einstellungen</h2>
+    <p>Hier kannst du deine AGB-Zustimmung zurücknehmen oder alle lokal gespeicherten Websitedaten löschen.</p>
+    <div class="settings-actions">
+      <button class="modal-btn secondary" onclick="lehneAgbAb()">AGBs ablehnen</button>
+      <button class="modal-btn danger" onclick="loescheWebsitedaten()">Alle Websitedaten löschen</button>
+    </div>
+    <button class="modal-btn secondary" onclick="schliesseEinstellungen()">Schließen</button>
+  </div>
+</div>
+
+<div id="settings-confirm-modal" class="modal-overlay hidden">
+  <div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="settings-confirm-title" aria-describedby="settings-confirm-message">
+    <h2 id="settings-confirm-title">Bitte bestätigen</h2>
+    <p id="settings-confirm-message"></p>
+    <div class="modal-buttons">
+      <button class="modal-btn secondary" onclick="abbrecheSettingsAktion()">Abbrechen</button>
+      <button class="modal-btn danger" id="settings-confirm-yes" onclick="bestaetigeSettingsAktion()">Ja, fortfahren</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <!-- ZENTRIERTER KATEGORIE UMSCHALTER -->
+  <div class="tab-container" role="tablist">
+    <button class="tab-btn active" id="tab-games" onclick="setKategorie('games')">Games</button>
+    <button class="tab-btn" id="tab-useful" onclick="setKategorie('useful')">Nützliche Webseiten</button>
+    <button class="tab-btn" id="tab-downloads" onclick="setKategorie('downloads')">Downloads</button>
+  </div>
+
+  <h1 id="titel">Games</h1>
+  <p class="sub" id="untertitel">Wähle ein Game aus</p>
+  <ul id="liste"></ul>
+</main>
+
+<!-- FOOTER MIT GITHUB LINKS -->
+<footer>
+  Besuche uns auf GitHub:
+  <a href="https://github.com/Tewe444" target="_blank" rel="noopener noreferrer">Tewe444</a> |
+  <a href="https://github.com/RD-GlitchedGuy" target="_blank" rel="noopener noreferrer">RD-GlitchedGuy</a> |
+  <a href="https://github.com/Valle2100" target="_blank" rel="noopener noreferrer">Valle2100</a>
+</footer>
+
+<!-- Liste aller Seiten: zum Hinzufügen/Ändern nur seiten.js bearbeiten -->
+<script src="seiten.js"></script>
+<script src="downloads.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

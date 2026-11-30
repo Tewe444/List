@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <script src="../../agb-guard.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Türchen-24-Spiel · SkyGames</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#0a0c0b;color:#f0f4f3;font:16px/1.55 system-ui,sans-serif}.card{width:min(620px,100%);padding:28px;border:1px solid #2c3834;border-radius:16px;background:#141a18;text-align:center;box-shadow:0 18px 55px #0008}h1{margin:0 0 10px;font-size:clamp(1.5rem,5vw,2.2rem)}p{color:#b4c0ba}.status{margin:18px 0;padding:14px;border-radius:10px;background:#0a0c0b}.back{display:inline-block;margin-top:10px;color:#9be7d8;font-weight:700}.game-frame{display:none;width:100%;height:100vh;border:0;background:#000}body.ready{display:block;padding:0}.ready .card{display:none}.ready .game-frame{display:block}
+  </style>
+</head>
+<body>
+  <main class="card" id="gate" role="status" aria-live="polite">
+    <h1>Türchen-24-Spiel</h1>
+    <p id="gate-message">Prüfe Kalender und Challenges …</p>
+    <div class="status" id="gate-status"></div>
+    <a class="back" href="../../sky-kalender.html">Zum Kalender</a>
+  </main>
+  <iframe class="game-frame" id="reward-game" title="Spiel aus Türchen 24" allow="fullscreen; gamepad; autoplay"></iframe>
+  <script>
+    (() => {
+      const openedKey = 'skyKalenderOpenedDoors';
+      const completedKey = 'skyKalenderCompletedDoors';
+      const requiredDays = Array.from({ length: 23 }, (_, index) => index + 1).filter(day => day !== 10 && day !== 15);
+      const read = key => {
+        try { const value = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(value) ? value : []; }
+        catch { return []; }
+      };
+      const opened = read(openedKey);
+      const completed = read(completedKey);
+      const missing = requiredDays.filter(day => !completed.includes(day));
+      const hasDoor24 = opened.includes(24);
+      const message = document.getElementById('gate-message');
+      const status = document.getElementById('gate-status');
+      if (!hasDoor24 || missing.length) {
+        const lines = [];
+        if (!hasDoor24) lines.push('Öffne zuerst Türchen 24 im Kalender.');
+        if (missing.length) lines.push(`Noch nicht erledigt: ${missing.map(day => `Tür ${day}`).join(', ')}.`);
+        message.textContent = 'Dieses Spiel ist das Extra aus Türchen 24 und wird erst nach den Challenges freigeschaltet.';
+        status.textContent = lines.join(' ');
+        return;
+      }
+      document.body.classList.add('ready');
+      document.getElementById('reward-game').src = './spiel/index.html';
+    })();
+  </script>
+</body>
+</html>
