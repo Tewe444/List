@@ -222,11 +222,11 @@ const SEITEN = [
     zeigeInfo: false
   },
   {
-    id: "song_editor",
+    id: "SkyCut",
     kategorie: "useful",
-    name: "Song Editor",
-    ordner: "song",
-    bild: "song_editor.png",
+    name: "SkyCut",
+    ordner: "SkyCut",
+    bild: "",
     zeigeInfo: false
   },
   {
