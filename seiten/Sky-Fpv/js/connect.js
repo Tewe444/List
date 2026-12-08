@@ -36,8 +36,6 @@ export async function showConnect(app) {
       <div class="qr-wrap">
         <b>1. Mit der Handy-Kamera scannen – öffnet das Spiel</b>
         <div id="qr-img" class="qr-img"></div>
-        <div id="qr-url" class="qr-url"></div>
-        ${ips.length > 1 ? `<select id="qr-ip">${ips.map((ip) => `<option>${ip}</option>`).join('')}</select>` : ''}
         <b>2. Brillen-Code – nur wenn die Cardboard-App oder Chrome nach dem QR-Code der Brille fragt</b>
         <div id="qr-viewer" class="qr-img"></div>
         ${port ? '' : '<p class="warn">HTTPS ist aus (openssl fehlt) – ohne HTTPS gehen VR-Brille und Kopf-Tracking nicht.</p>'}
@@ -54,7 +52,7 @@ export async function showConnect(app) {
         </ol>
         <h3>Meta Quest 3 / 3S</h3>
         <ol>
-          <li>Quest im gleichen WLAN, den <b>Browser</b> öffnen und die Adresse links eintippen.</li>
+          <li>Quest im gleichen WLAN, im <b>Browser</b> der Quest die Seite öffnen, die der QR-Code am Handy öffnet.</li>
           <li>Warnung bestätigen: <b>Erweitert → Weiter zu …</b></li>
           <li><b>Fliegen → Ansicht „VR-Brille“ → Start</b> und VR erlauben.</li>
           <li>Rechter Trigger = Gas · linker Stick = Gieren · rechter Stick = Rollen/Nicken · A = Scharf · B = Reset · Y = Kamera · X = Turtle · linker Griff = Flugmodus. Eine USB-Funke an der Quest geht auch.</li>
@@ -66,8 +64,7 @@ export async function showConnect(app) {
     <div class="row"><button data-close class="primary">Fertig</button></div>`;
   const draw = async (ip) => {
     const u = url(ip);
-    box.querySelector('#qr-url').textContent = u;
-    try {
+        try {
       const mod = await import(QR_LIB);
       const qrcode = mod.default || mod;
       const qr = qrcode(0, 'M'); qr.addData(u); qr.make();
