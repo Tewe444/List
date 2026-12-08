@@ -42,7 +42,12 @@ export class SettingsUI {
         <div id="map-conflict" class="conflict"></div>
         <div class="row"><button id="btn-cal">Kalibrieren</button><span class="note" id="cal-note">Klicken, dann alle Sticks 5 Sekunden lang voll im Kreis bewegen und Schalter umlegen.</span></div>
         <h3>Rohe Achsen</h3><div class="axes" id="raw-axes"></div>
-        <h3>Feinheiten</h3><div class="set-grid">${this.slider('Deadband', s, 'deadband', 0, 0.08, 0.005, (v) => v.toFixed(3))}</div>`;
+        <h3>Feinheiten</h3><div class="set-grid">${this.slider('Deadband', s, 'deadband', 0, 0.08, 0.005, (v) => v.toFixed(3))}</div>
+        <h3>Gamepad (Xbox / PlayStation)</h3><div class="set-grid">
+        ${this.select('Controller-Typ', s, 'padMode', [['auto', 'Automatisch erkennen'], ['radio', 'FPV-Funke'], ['gamepad', 'Gamepad']], () => this.app.save())}
+        ${this.select('Gamepad-Gas', s, 'padThrottle', [['trigger', 'Rechter Trigger (RT)'], ['stick', 'Linker Stick (Mitte = 50 %)']], () => this.app.save())}
+        ${this.slider('Gamepad-Expo', s, 'padExpo', 0, 0.8, 0.05, (v) => v.toFixed(2))}</div>
+        <p class="note">Gamepad: linker Stick = Gieren, rechter Stick = Rollen/Nicken, RT = Gas (3D: LT = rückwärts) · A = Scharf · B = Reset · X = Turtle · Y = Kamera · LB = Flugmodus · RB = Clip · Start = Pause</p>`;
       body.querySelectorAll('[data-ch]').forEach((el) => (el.onchange = () => { s.map[el.dataset.ch].axis = +el.value; if (el.dataset.ch === 'arm') s.armLearned = true; this.app.save(); }));
       body.querySelectorAll('[data-inv]').forEach((el) => (el.onchange = () => { s.map[el.dataset.inv].inv = el.checked; this.app.save(); }));
       $('btn-cal').onclick = () => { this.cal = { t: 5, mm: {} }; };
@@ -62,7 +67,14 @@ export class SettingsUI {
         ${this.slider('Sichtfeld (horizontal)', s, 'fov', 80, 150, 1, (v) => v + '°')}
         ${this.slider('Weitwinkel-Verzerrung', s, 'fisheye', 0, 1.2, 0.05, (v) => v.toFixed(2))}
         ${this.slider('Tiefenschärfe FPV', s, 'dof', 0, 1, 0.05, (v) => v.toFixed(2))}
-        ${this.slider('Tiefenschärfe Verfolger', s, 'cinematicDof', 0, 1, 0.05, (v) => v.toFixed(2))}</div>`;
+        ${this.slider('Tiefenschärfe Verfolger', s, 'cinematicDof', 0, 1, 0.05, (v) => v.toFixed(2))}</div>
+        <h3>VR-Brille &amp; Cardboard</h3><div class="set-grid">
+        ${this.slider('Cardboard: Sichtfeld', s, 'cbFov', 60, 110, 1, (v) => v + '°')}
+        ${this.slider('Cardboard: Linsen-Ausgleich', s, 'cbLens', 0, 1.2, 0.05, (v) => v.toFixed(2))}
+        ${this.slider('Cardboard: Augenabstand', s, 'cbIpd', 50, 75, 1, (v) => v + ' mm')}
+        ${this.slider('Cardboard: Kopf-Tracking', s, 'vrHead', 0, 1, 1, (v) => (v ? 'an' : 'aus'))}
+        ${this.slider('VR-Brille: Auflösung', s, 'vrScale', 0.6, 1.4, 0.05, (v) => Math.round(v * 100) + ' %')}</div>
+        <p class="note">VR-Auflösung gilt ab dem nächsten VR-Start. Weniger = flüssiger auf Quest 3/3S.</p>`;
     } else if (this.tab === 'gfx') {
       body.innerHTML = `<div class="set-grid">
         ${this.select('Qualität', s, 'quality', Object.keys(QUALITY).map((k) => [k, k[0].toUpperCase() + k.slice(1)]), () => { this.app.renderer.setScale(s.renderScale * QUALITY[s.quality].pixelRatio); this.app.toast('Wird beim nächsten Kartenstart übernommen'); })}
@@ -74,13 +86,10 @@ export class SettingsUI {
         ${this.select('Replay-Länge (F8 speichert die letzten …)', s, 'replaySec', [['60', '1 Minute'], ['300', '5 Minuten'], ['600', '10 Minuten']], () => { s.replaySec = +s.replaySec; this.app.save(); if (this.app.flight) this.app.flight.rec.resize?.(s.replaySec); })}
         ${this.select('Clips (F8 = letzte Minute)', s, 'clips', [['true', 'An'], ['false', 'Aus']], () => { s.clips = s.clips === true || s.clips === 'true'; this.app.save(); if (!s.clips) this.app.clips.stop(); })}</div>
         <p class="note">„Ultra“ lädt die Terrain-Texturen in 2048×2048 (Blender-gebacken) – braucht viel Grafikspeicher.</p>`;
-    } else if (this.tab === 'music') {
-      body.innerHTML = this.app.music.html();
-      this.app.music.wire();
     } else {
       body.innerHTML = `<div class="set-grid">
         ${this.select('Absturz-Modus', s, 'crash', [['realistisch', 'Realistisch'], ['tolerant', 'Tolerant'], ['aus', 'Unzerstörbar']])}
-        ${this.select('Flugmodus (ohne Schalter)', s, 'angleMode', [[false, 'Acro'], [true, 'Angle']].map(([v, t]) => [String(v), t]), () => { s.angleMode = s.angleMode === 'true' || s.angleMode === true; this.app.save(); })}
+        ${this.select('Flugmodus (Taste M)', s, 'flightMode', [['acro', 'Acro'], ['angle', 'Angle'], ['3d', '3D (Gas Mitte = 0, unten = rückwärts)']], () => { s.angleMode = s.flightMode === 'angle'; this.app.save(); })}
         ${this.select('Prop-Schaden', s, 'propDamage', [['true', 'An'], ['false', 'Aus']].map(([v, t]) => [v, t]), () => { s.propDamage = s.propDamage === true || s.propDamage === 'true'; this.app.save(); })}
         ${this.slider('Propwash-Stärke', s, 'propwash', 0, 2, 0.05, (v) => v.toFixed(2))}
         ${this.slider('Wind (m/s)', s, 'wind', 0, 8, 0.5, (v) => v.toFixed(1))}

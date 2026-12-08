@@ -36,6 +36,7 @@ export function recolor(obj, colors = {}) {
 const clone = async (name, colors) => recolor((await loadModel('drone/' + name)).scene.clone(true), colors);
 
 export async function assembleDrone(build, frames, uptilt = 25) {
+  if (build.heli) return (await import('./heli.js')).assembleHeli();
   const fr = part('frame', build.frame), mo = part('motor', build.motor), pr = part('prop', build.prop);
   const st = part('stack', build.stack), ba = part('battery', build.battery), ca = part('camera', build.camera);
   const ac = part('actioncam', build.actioncam);

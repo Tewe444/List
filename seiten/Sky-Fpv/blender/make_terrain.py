@@ -329,13 +329,75 @@ def map_alpine():
               np.stack([road, np.zeros_like(p), rs(nrm(forest))], -1), meta)
 
 
+# ----------------------------------------------------------------------------- Karte 7: Hafen & Werft
+def map_harbor():
+    big, med, rid = bake_fields([F('noise', 2.5, detail=6, seed=31.0), F('noise', 9, detail=6, seed=32.0),
+                                 F('ridged', 3.5, detail=9, seed=33.0)], N)
+    fine, patch, forest = bake_fields([F('noise', 70, detail=4, seed=34.0), F('noise', 14, detail=5, seed=35.0),
+                                       F('noise', 5, detail=4, seed=36.0)], N)
+
+    def masks(X, Z, md, fi):
+        def box(x0, x1, z0, z1, soft):
+            dx = np.maximum(np.maximum(x0 - X, X - x1), 0)
+            dz = np.maximum(np.maximum(z0 - Z, Z - z1), 0)
+            return 1 - sstep(0, soft, np.sqrt(dx ** 2 + dz ** 2))
+        coast = -560 + (md - 0.5) * 120                       # offene See im Norden mit welliger Küste
+        sea = sstep(coast + 30, coast - 30, Z) * (1 - box(-430, 430, -2000, 2000, 0.01) * 0)
+        basin = box(-400, 400, -560, 30, 3)                    # Hafenbecken mit senkrechten Kaimauern
+        quays = np.maximum(box(-165, -95, -340, 40, 3), box(95, 165, -340, 40, 3))
+        quays = np.maximum(quays, box(-20, 20, -180, 40, 3))   # schmale Mittelmole
+        brk = box(-420, 230, -480, -462, 3)                    # Wellenbrecher mit Einfahrt im Osten
+        water = np.maximum(sea, basin) * (1 - np.maximum(quays, brk))
+        port = box(-430, 430, -480, 260, 40)
+        return water, quays, brk, port, sea
+
+    X, Z = grid(N)
+    md, fi = nrm(med), nrm(fine)
+    r = np.sqrt(X ** 2 + (Z - 150) ** 2)
+    water, quays, brk, port, sea = masks(X, Z, md, fi)
+    land = 3.0 + (nrm(big) - 0.5) * 26 * (1 - port) + (fi - 0.5) * 0.08
+    land = np.maximum(land, 3.0 * port + (1 - port) * 1.5)
+    mount = sstep(520, 950, r + (md - 0.5) * 220) * (1 - sstep(-250, -520, Z))
+    land += mount * (nrm(rid) ** 1.3 * 300 + 20)
+    shore = sstep(0.0, 1.0, sea) * (1 - sstep(-380, -470, Z) * 0)  # flacher Strand außerhalb des Hafens
+    bed = -11 + (fi - 0.5) * 2 - sstep(-500, -900, Z) * 14
+    h = land * (1 - water) + bed * water
+    h = np.where(brk > 0.5, np.maximum(h, 2.2), h)
+    # Splat
+    sx, sz = grid(SPLAT)
+    rs = lambda a: resample(a, SPLAT)
+    p, f2 = rs(nrm(patch)), rs(fi)
+    w_s, q_s, b_s, port_s, sea_s = masks(sx, sz, rs(md), f2)
+    hs = rs(h)
+    inport = port_s * (1 - w_s)
+    asphalt = np.zeros_like(sx)
+    for c in (90, 200):
+        asphalt = np.maximum(asphalt, (1 - sstep(6.0, 7.5, np.abs(sz - c))) * inport)
+    for c in (-300, -130, 0, 130, 300):
+        asphalt = np.maximum(asphalt, (1 - sstep(5.0, 6.5, np.abs(sx - c))) * inport * (sz > -340))
+    gravel = b_s * 0.9 + ((sx > 220) & (sx < 420) & (sz > 110) & (sz < 250)).astype(np.float32) * (0.6 + 0.4 * f2)
+    gravel = np.clip(gravel, 0, 1)
+    concrete = inport * (1 - asphalt) * (1 - gravel) * (1 - sstep(0.7, 0.8, p) * 0.6)
+    sand = (1 - port_s) * sstep(6.0, 1.0, hs) * sstep(-14.0, -2.0, hs)
+    dirt = (1 - port_s) * sstep(0.55, 0.7, f2) * 0.6 + inport * sstep(0.74, 0.82, p) * 0.5
+    forest_m = rs(nrm(forest)) * (1 - sstep(0.0, 0.4, port_s)) * sstep(8.0, 14.0, hs)
+    splat_a = np.stack([dirt * (1 - sand), concrete, gravel], -1)
+    splat_b = np.stack([asphalt, sand, forest_m], -1)
+    sx0, sz0 = 0.0, 150.0
+    gy = sample(h, sx0, sz0)
+    meta = {'name': 'Hafen & Werft', 'water': 0.0,
+            'spawn': [sx0, gy, sz0], 'spawnYaw': 0.0, 'pilot': [6.0, gy + 1.7, sz0 + 8.0],
+            'fog': [0.0006, '#b7c6d2'], 'sun': [-0.5, 0.5, 0.45]}
+    write_map('harbor', h.astype(np.float32), splat_a, splat_b, meta)
+
+
 def main():
     reset()
     if not os.environ.get('SKYFPV_ONLY'):
         map_steelworks()
         map_alpsee()
     only = os.environ.get('SKYFPV_ONLY', '')
-    for name, fn in (('factory', map_factory), ('jungle', map_jungle), ('canyon', map_canyon), ('alpine', map_alpine)):
+    for name, fn in (('factory', map_factory), ('jungle', map_jungle), ('canyon', map_canyon), ('alpine', map_alpine), ('harbor', map_harbor)):
         if not only or name in only.split(','):
             fn()
 

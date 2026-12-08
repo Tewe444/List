@@ -103,21 +103,6 @@ canvas.curve { background: var(--bg2); border: 1px solid var(--line); border-rad
 .chan { grid-template-columns: 150px 150px 90px 1fr; }
 .conflict { color: var(--bad); font-size: 14px; }
 
-/* SoundCloud: Zustimmung + Musikleiste */
-#sc-consent { display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .7); z-index: 60; }
-.consent { width: min(680px, 94vw); }
-.consent-text { max-height: 46vh; overflow: auto; font-size: 16px; line-height: 1.45; border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; background: rgba(0,0,0,.25); }
-.consent-text li { margin: 6px 0; }
-.consent-check { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; font-size: 16px; }
-.consent-check input { margin-top: 4px; }
-button:disabled { opacity: .45; cursor: not-allowed; }
-#musicbar { position: fixed; left: 50%; transform: translateX(-50%); top: 34px; z-index: 40; display: flex; align-items: center; gap: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; max-width: 420px; }
-#musicbar button { padding: 4px 10px; }
-#musicbar input[type=range] { width: 90px; }
-#mb-title { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
-.mb-logo { color: #ff5500; font-size: 20px; }
-#sc-holder { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
-#sc-holder iframe { width: 300px; height: 166px; border: 0; }
 
 /* Werkstatt v2 */
 .b-right { width: 340px; }
@@ -235,26 +220,6 @@ input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; backgroun
 input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--acc); }
 input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid var(--acc); }
 
-/* Playlist im Hauptmenü */
-.playlist { position: absolute; right: 3vw; top: 50%; transform: translateY(-50%); width: min(380px, 34vw); max-height: 76vh; display: flex; flex-direction: column; background: rgba(12, 14, 18, .86); backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
-.pl-head { display: flex; align-items: center; gap: 8px; font-size: 18px; margin-bottom: 8px; }
-.pl-head #pl-count { margin-left: auto; color: var(--mute); font-size: 13px; }
-.pl-now { font-size: 13px; color: var(--acc2); margin-bottom: 6px; min-height: 16px; }
-.pl-items { overflow: auto; flex: 1 1 auto; min-height: 60px; display: flex; flex-direction: column; gap: 2px; }
-.pl-queue { flex: 0 1 auto; max-height: 22vh; min-height: 0; }
-.pl-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; cursor: pointer; }
-.pl-row:hover { background: rgba(255, 255, 255, .07); }
-.pl-row.on { background: rgba(255, 106, 26, .22); }
-.pl-row.on .pl-t b { color: var(--acc); }
-.pl-row img, .pl-row .pl-art { width: 36px; height: 36px; border-radius: 4px; object-fit: cover; background: #222; flex: none; }
-.pl-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.pl-t b { font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pl-t span { color: var(--mute); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pl-row button { padding: 2px 9px; font-size: 15px; }
-.pl-qhead { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--mute); border-top: 1px solid var(--line); padding-top: 8px; }
-.pl-qhead button { padding: 2px 8px; font-size: 12px; text-transform: none; letter-spacing: 0; }
-.pl-empty { color: var(--mute); font-size: 13px; padding: 4px 6px; }
-@media (max-width: 900px) { .playlist { display: none; } }
 
 /* Dunkle Scrollbalken überall (statt der weißen Browser-Standardleisten) */
 :root { color-scheme: dark; }
@@ -264,3 +229,32 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .18); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255, 106, 26, .7); }
 ::-webkit-scrollbar-button { display: none; }
+
+/* Checkbox mit Text (z. B. Online fliegen) */
+.consent-check { display: flex; align-items: center; gap: 8px; margin: 10px 0; cursor: pointer; }
+.consent-check input { width: 18px; height: 18px; accent-color: var(--acc); }
+
+/* Tutorial-Panel im Flug */
+#tut { position: absolute; left: 50%; top: 86px; transform: translateX(-50%); width: min(520px, 86vw); background: rgba(12, 14, 18, .82); backdrop-filter: blur(6px); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 8px; padding: 10px 14px; pointer-events: none; z-index: 30; }
+#tut.end { border-left-color: #3ecf6e; }
+.tut-head { display: flex; gap: 10px; align-items: baseline; font-size: 17px; }
+.tut-head span { color: var(--acc); font-size: 13px; font-variant-numeric: tabular-nums; }
+#tut p { margin: 6px 0 8px; font-size: 14px; line-height: 1.4; color: #d8dbe0; }
+.tut-bar { height: 4px; background: rgba(255, 255, 255, .1); border-radius: 2px; overflow: hidden; }
+.tut-bar i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .1s linear; }
+.tut-w { color: #ff6b5a; font-size: 13px; margin-top: 6px; min-height: 0; }
+
+/* ---- VR-Brille / Cardboard: HTML-HUD unsichtbar (Texte erscheinen auf dem Panel in der Brille) */
+body.vr-on #hud, body.vr-on #toast, body.vr-on #tut { opacity: 0 !important; }
+/* ---- Handy & VR-Brille: QR-Code */
+.connect { position: fixed; inset: 0; z-index: 60; background: rgba(8, 10, 14, .78); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.connect.hidden { display: none; }
+.connect-box { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 24px 28px; width: min(980px, 96vw); max-height: 94vh; overflow: auto; }
+.connect-cols { display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: start; }
+.qr-wrap { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.qr-img { background: #fff; border-radius: 8px; padding: 6px; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; color: #111; }
+.qr-img svg { width: 100%; height: 100%; }
+.qr-url { font-family: Consolas, monospace; font-size: 17px; text-align: center; color: var(--acc); word-break: break-all; user-select: all; }
+.connect-help h3 { margin: 4px 0 6px; }
+.connect-help ol { margin: 0 0 12px; padding-left: 20px; line-height: 1.45; }
+@media (max-width: 760px) { .connect-cols { grid-template-columns: 1fr; } }

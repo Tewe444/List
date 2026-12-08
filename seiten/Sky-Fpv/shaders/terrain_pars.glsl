@@ -16,11 +16,22 @@ float tRough;
 float tAO;
 
 // Ebene projizieren (XZ) – liefert Albedo, Weltnormale, ORM
+// Gegen Kachelmuster: zwei Abtastungen mit zufälligem Versatz (je nach weicher Rausch-Zelle) und
+// weicher Überblendung -> dieselbe Textur wiederholt sich nicht mehr sichtbar im Raster
 void layerXZ(float idx, float tile, vec3 nG, float nStr, out vec3 a, out vec3 n, out vec3 o) {
   vec2 uv = vWPos.xz / tile;
-  a = texture(tAlb, vec3(uv, idx)).rgb;
-  vec3 tn = texture(tNrm, vec3(uv, idx)).xyz * 2.0 - 1.0;
-  o = texture(tOrm, vec3(uv, idx)).rgb;
+  vec2 gx = dFdx(uv), gy = dFdy(uv);
+  float k = texture(tMacro, vWPos.xz / (tile * 5.3) + idx * 0.37).g * 8.0;
+  float ia = floor(k), f = fract(k);
+  vec2 oa = sin(vec2(3.1, 7.7) * (ia + idx * 13.0)) * 17.0, ob = sin(vec2(3.1, 7.7) * (ia + 1.0 + idx * 13.0)) * 17.0;
+  vec3 a1 = textureGrad(tAlb, vec3(uv + oa, idx), gx, gy).rgb, a2 = textureGrad(tAlb, vec3(uv + ob, idx), gx, gy).rgb;
+  float t = smoothstep(0.2, 0.8, f - 0.1 * (a1.r + a1.g + a1.b - a2.r - a2.g - a2.b));
+  a = mix(a1, a2, t);
+  vec3 tn = mix(textureGrad(tNrm, vec3(uv + oa, idx), gx, gy).xyz, textureGrad(tNrm, vec3(uv + ob, idx), gx, gy).xyz, t) * 2.0 - 1.0;
+  o = mix(textureGrad(tOrm, vec3(uv + oa, idx), gx, gy).rgb, textureGrad(tOrm, vec3(uv + ob, idx), gx, gy).rgb, t);
+  // leichte, weiche Helligkeits-/Farbstreuung (keine harten Kanten)
+  vec3 mv = texture(tMacro, vWPos.xz / (tile * 2.7) + idx * 0.21).rgb;
+  a *= (0.92 + 0.16 * mv.r) * mix(vec3(1.0), vec3(1.03, 1.0, 0.95), mv.b - 0.5);
   n = normalize(nG + vec3(tn.x, 0.0, tn.y) * nStr);
 }
 

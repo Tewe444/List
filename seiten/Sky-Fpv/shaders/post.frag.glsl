@@ -13,6 +13,7 @@ uniform float uNoise;      // Signalstörung 0..1
 uniform float uTime;
 uniform float uExposure;
 uniform float uFlash;      // Crash-Blitz
+uniform float uUnder;      // Kamera unter Wasser 0..1
 varying vec2 vUv;
 
 float viewZ(float d) {
@@ -103,6 +104,15 @@ void main() {
     col = mix(col, vec3(n * 0.85 + 0.05), smoothstep(0.55, 1.0, uNoise) * 0.95);
   } else {
     col += (hash(vUv * uRes + uTime * 13.0) - 0.5) * 0.015;
+  }
+  if (uUnder > 0.0) {
+    // Unter Wasser: Rot wird geschluckt, trübes Blaugrün mit der Entfernung, leichtes Lichtflimmern
+    float zz = viewZ(texture2D(tDepth, uv).r);
+    float fogw = 1.0 - exp(-zz * 0.09);
+    vec3 tint = col * vec3(0.32, 0.72, 0.85) + vec3(0.0, 0.02, 0.03);
+    tint *= 0.92 + 0.08 * sin(uv.x * 30.0 + uTime * 2.3) * sin(uv.y * 24.0 - uTime * 1.7);
+    vec3 deep = vec3(0.015, 0.11, 0.15) * (0.6 + 0.6 * (1.0 - uv.y * 0.0) * uv.y);
+    col = mix(col, mix(tint, deep, fogw), uUnder);
   }
   col = mix(col, vec3(1.0), uFlash);
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) col = vec3(0.0);

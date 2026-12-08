@@ -11,15 +11,17 @@ import { SettingsUI } from './settings_ui.js';
 import { MAPS } from './maps.js';
 import { DEFAULT_BUILDS, isComplete } from './parts.js';
 import { buildParams } from './physics.js';
+import { HELI_BUILD } from './heli.js';
 import { AudioEngine } from './audio.js';
 import { Wizard } from './wizard.js';
-import { Music } from './music.js';
 import { ClipRecorder } from './clips.js';
 import { Multiplayer } from './multiplayer.js';
 import { ClipLib, ReplayPlayer, VideoLib, thumbOf } from './replay.js';
+import { VR } from './vr.js';
+import { showConnect } from './connect.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['loading', 'menu', 'fly', 'builder', 'settings', 'pause', 'wizard', 'cliplist', 'replay'];   // sc-consent ist ein eigenes Overlay
+const SCREENS = ['loading', 'menu', 'fly', 'builder', 'settings', 'pause', 'wizard', 'cliplist', 'replay'];
 
 class App {
   async start() {
@@ -39,9 +41,11 @@ class App {
     await this.workshop.init(this);
     this.setui = new SettingsUI(this);
     this.wizard = new Wizard(this);
-    this.music = new Music(this);
+    if (this.settings.soundcloud) { delete this.settings.soundcloud; this.save(); }   // SoundCloud entfernt: alte Einstellung löschen
     this.clips = new ClipRecorder(this);
     this.mp = new Multiplayer(this);
+    this.vr = new VR(this);
+    this.viewMode = 'screen';
     this.state = 'loading';
     this.mapId = 'steelworks'; this.flyMode = 'free';
     this.wireMenus();
@@ -186,13 +190,27 @@ class App {
       this.flyMode = b.dataset.mode;
       $('mode-seg').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     }));
-    $('btn-start').onclick = () => this.startFlight();
+    $('view-seg').querySelectorAll('button').forEach((b) => (b.onclick = () => {
+      this.viewMode = b.dataset.view;
+      $('view-seg').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    }));
+    $('btn-start').onclick = () => {
+      if (this.viewMode === 'screen') return this.startFlight();
+      this.vr.start(this.viewMode === 'vr' ? 'xr' : 'cardboard').then(() => this.startFlight());   // im Klick starten (Browser-Vorgabe)
+    };
+    $('b-connect').onclick = () => showConnect(this);
+    $('fly-connect').onclick = (e) => { e.preventDefault(); showConnect(this); };
+    $('p-vr').onclick = () => this.vr.start('xr').then((ok) => ok && this.show('flight'));
     $('b-fly').onclick = () => this.show('fly');
-    $('fly-build').onchange = (e) => { this.settings.activeBuild = +e.target.value; this.save(); this.fillFly(); };
+    $('fly-build').onchange = (e) => {
+      this.settings.flyHeli = e.target.value === 'heli';
+      if (!this.settings.flyHeli) this.settings.activeBuild = +e.target.value;
+      this.save(); this.fillFly();
+    };
     $('p-resume').onclick = () => this.show('flight');
     $('p-reset').onclick = () => { this.flight.reset(); this.show('flight'); };
     $('p-settings').onclick = () => this.show('settings');
-    $('p-menu').onclick = () => { this.flight.dispose(); this.flight = null; this.mp.clear(); this.clips.stop(); this.show('menu'); };
+    $('p-menu').onclick = () => { this.vr.exit(); this.flight.dispose(); this.flight = null; this.mp.clear(); this.clips.stop(); this.show('menu'); };
     addEventListener('gamepadconnected', (e) => this.toast('Controller verbunden: ' + e.gamepad.id.slice(0, 40)));
   }
 
@@ -200,8 +218,14 @@ class App {
     $('map-list').innerHTML = Object.entries(MAPS).map(([id, m]) => `<div class="card ${id === this.mapId ? 'on' : ''}" data-map="${id}"><b>${m.title}</b><span>${m.desc}</span></div>`).join('');
     $('map-list').querySelectorAll('.card').forEach((c) => (c.onclick = () => { this.mapId = c.dataset.map; this.fillFly(); }));
     const sel = $('fly-build');
-    sel.innerHTML = this.settings.builds.map((b, i) => `<option value="${i}">${b.name}</option>`).join('');
-    sel.value = this.settings.activeBuild;
+    sel.innerHTML = this.settings.builds.map((b, i) => `<option value="${i}">${b.name}</option>`).join('') +
+      '<option value="heli">Helikopter MH-6 (Preset)</option>';
+    sel.value = this.settings.flyHeli ? 'heli' : this.settings.activeBuild;
+    if (this.settings.flyHeli) {
+      $('fly-build-info').innerHTML = [['Gewicht', '1250 kg'], ['Rotor', '5 Blätter · Ø 8,2 m'], ['Turbine', '400 kW'], ['Kameras', 'Cockpit · Außen · Sicht']]
+        .map(([k, v]) => `<span class="k">${k}</span><span>${v}</span>`).join('') + '<span class="note" style="grid-column:1/-1">Gas = Collective (Mitte ≈ Schweben) · Arm-Schalter startet die Turbine</span>';
+      return;
+    }
     const bb = this.settings.builds[this.settings.activeBuild];
     if (!isComplete(bb)) { $('fly-build-info').innerHTML = '<span class="warn" style="grid-column:1/-1">Diese Drohne ist noch nicht fertig gebaut – in der Werkstatt fertigstellen.</span>'; return; }
     const p = buildParams(bb, this.frames.frames);
@@ -210,20 +234,29 @@ class App {
   }
 
   async startFlight() {
-    const build = this.settings.builds[this.settings.activeBuild];
-    if (!isComplete(build)) { this.toast('Drohne ist noch nicht fertig gebaut'); return; }
+    const build = this.settings.flyHeli ? HELI_BUILD : this.settings.builds[this.settings.activeBuild];
+    if (!build.heli && !isComplete(build)) { this.toast('Drohne ist noch nicht fertig gebaut'); return; }
     await this.loadMap(this.mapId);
     if (this.flight) { this.flight.dispose(); this.flight = null; }
     this.flight = await Flight.create(this, this.world, build, this.flyMode);
     this.warmUp();
     this.show('flight');
-    this.toast('Leertaste / Arm-Schalter zum Scharfschalten');
+    if (this.flyMode === 'tutorial') this.toast(build.heli ? 'Heli-Tutorial – folge den Schritten oben' : 'Drohnen-Tutorial – folge den Schritten oben');
+    else this.toast(build.heli ? 'Arm-Schalter = Turbine starten · Collective (Gas) langsam hoch · C = Kamera' : 'Leertaste / Arm-Schalter zum Scharfschalten');
   }
 
-  loop(t) {
-    const dt = Math.min(0.1, (t - this.last) / 1000);
+  // Bild ausgeben: normal mit Nachbearbeitung oder stereo für VR-Brille / Cardboard
+  draw(scene, cam, fx, dt) {
+    if (this.vr.active) this.vr.render(scene, cam, fx, dt);
+    else this.renderer.render(scene, cam, fx);
+  }
+
+  loop(t, fromXR = false) {
+    if (this.vr.xr && !fromXR) return;          // in der VR-Brille taktet die Brille die Schleife
+    const dt = Math.min(0.1, Math.max(0, (t - this.last) / 1000));
     this.last = t;
-    this.dynRes(dt);
+    if (!this.vr.xr) this.dynRes(dt);
+    this.vr.pollControllers();
     this.input.poll(dt);
     const ps = $('pad-status');
     if (this.input.pad) { ps.textContent = 'Controller: ' + this.input.out.source; ps.classList.add('ok'); }
@@ -235,13 +268,13 @@ class App {
       this.flight.update(dt);
       this.audio.update(this.flight, dt);
       this.mp.update(dt, this.flight);
-      this.renderer.render(this.world.scene, this.flight.camera, this.flight.fx);
+      this.draw(this.world.scene, this.flight.camera, this.flight.fx, dt);
       this.clips.start();
       this.clips.frame();
       if (this.input.pressed('F8') || this.input.clipBtn) { this.clips.save(); this.saveReplay(); }
     } else if (this.state === 'replay' && this.replay) {
       this.replay.update(dt);
-      this.renderer.render(this.world.scene, this.replay.camera, this.replay.fx);
+      this.draw(this.world.scene, this.replay.camera, this.replay.fx, dt);
       if (this.input.pressed('Escape')) this.closeReplay();
     } else if (this.state === 'builder') {
       if (!this.workshop.test) this.audio.silence();
@@ -253,7 +286,7 @@ class App {
       if (this.state === 'settings') this.setui.tick(dt);
       if (this.state === 'wizard') this.wizard.tick(dt);
       if (this.flight && this.state !== 'menu') {
-        this.renderer.render(this.world.scene, this.flight.camera, { ...this.flight.fx, uDof: 0.9, uFocus: 0.5 });
+        this.draw(this.world.scene, this.flight.camera, { ...this.flight.fx, uDof: 0.9, uFocus: 0.5 }, dt);
       } else {
         // Kamerafahrt im Hauptmenü
         this.orbit += dt * 0.04;
@@ -264,11 +297,11 @@ class App {
         c.lookAt(target);
         c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix();
         w.update(dt, target);
-        this.renderer.render(w.scene, c, { uFocus: c.position.distanceTo(target), uDof: 0.7, uFisheye: 0, uAnalog: 0, uNoise: 0, uFlash: 0, uExposure: 1.0, uTime: t / 1000 });
+        this.draw(w.scene, c, { uFocus: c.position.distanceTo(target), uDof: 0.7, uFisheye: 0, uAnalog: 0, uNoise: 0, uFlash: 0, uExposure: 1.0, uTime: t / 1000 }, dt);
       }
     }
     this.input.endFrame();
-    requestAnimationFrame((tt) => this.loop(tt));
+    if (!this.vr.xr) requestAnimationFrame((tt) => this.loop(tt));
   }
 }
 

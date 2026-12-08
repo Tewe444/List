@@ -1,8 +1,25 @@
 <!doctype html>
 <html lang="de">
 <head>
-<script src="../../agb-guard.js"></script>
   <meta charset="utf-8">
+  <script>
+    /* AGB-Sperre wie bei allen Sky-Games-Seiten: ohne Zustimmung wird nichts geladen,
+       sondern sofort der AGB-Fehlerbildschirm der Hauptseite geöffnet.
+       Bei lokalem Testen (localhost, Heimnetz-IP, Handy/VR-Brille im WLAN) gibt es keine Zustimmung, daher dort ohne Sperre. */
+    (function () {
+      var host = location.hostname;
+      var local = host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '::1'
+        || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
+      if (local) return;
+      var accepted = false;
+      try { accepted = localStorage.getItem('skygames_agb_accepted_v1') === 'true'; } catch (e) {}
+      if (accepted) return;
+      // erst alles andere stoppen, dann direkt zum Fehlerbildschirm
+      if (window.stop) window.stop();
+      document.documentElement.style.display = 'none';
+      location.replace('https://tewe444.github.io/List/errorAGB.html');
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sky FPV</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -33,14 +50,8 @@
       <button data-go="builder">Werkstatt</button>
       <button data-go="cliplist">Clips &amp; Replays</button>
       <button data-go="settings">Einstellungen</button>
+      <button id="b-connect">Handy &amp; VR-Brille</button>
     </nav>
-    <aside id="playlist" class="playlist">
-      <div class="pl-head"><span class="mb-logo">♪</span><b>Playlist</b><span id="pl-count"></span></div>
-      <div id="pl-now" class="pl-now"></div>
-      <div id="pl-items" class="pl-items"></div>
-      <div class="pl-qhead">Warteschlange <button id="pl-qclear" title="Warteschlange leeren">leeren</button></div>
-      <div id="pl-queue" class="pl-items pl-queue"></div>
-    </aside>
     <div class="pad-status" id="pad-status">Kein Controller erkannt – Funke per USB verbinden (Joystick-Modus) und einen Stick bewegen.</div>
   </div>
 
@@ -50,7 +61,10 @@
       <section><h3>Karte</h3><div id="map-list" class="cards"></div></section>
       <section>
         <h3>Modus</h3>
-        <div class="seg" id="mode-seg"><button data-mode="free" class="on">Freies Fliegen</button><button data-mode="race">Rennen (3 Runden)</button></div>
+        <div class="seg" id="mode-seg"><button data-mode="free" class="on">Freies Fliegen</button><button data-mode="race">Rennen (3 Runden)</button><button data-mode="tutorial">Tutorial</button></div>
+        <h3>Ansicht</h3>
+        <div class="seg" id="view-seg"><button data-view="screen" class="on">Bildschirm</button><button data-view="vr">VR-Brille (Quest)</button><button data-view="cardboard">Cardboard</button></div>
+        <div class="note">VR und Cardboard laufen auf der Brille bzw. dem Handy – <a href="#" id="fly-connect">QR-Code &amp; Anleitung</a></div>
         <h3>Drohne</h3>
         <select id="fly-build"></select>
         <div id="fly-build-info" class="stats"></div>
@@ -89,7 +103,7 @@
     <h2>Einstellungen</h2>
     <div class="tabs" id="set-tabs">
       <button data-tab="ctrl" class="on">Steuerung</button><button data-tab="rates">Rates</button>
-      <button data-tab="cam">Kamera</button><button data-tab="gfx">Grafik &amp; Ton</button><button data-tab="phys">Physik</button><button data-tab="music">Musik</button>
+      <button data-tab="cam">Kamera</button><button data-tab="gfx">Grafik &amp; Ton</button><button data-tab="phys">Physik</button>
     </div>
     <div id="set-body"></div>
     <div class="row"><button data-go="back">Zurück</button></div>
@@ -158,6 +172,7 @@
     <nav class="menu-buttons">
       <button id="p-resume">Weiter</button>
       <button id="p-reset">Neu starten</button>
+      <button id="p-vr">In VR-Brille weiter</button>
       <button id="p-settings">Einstellungen</button>
       <button id="p-menu">Hauptmenü</button>
     </nav>
@@ -179,31 +194,6 @@
     </div>
   </div>
 
-  <div id="sc-consent" class="screen hidden">
-    <div class="wz-box consent">
-      <div class="wz-step">Datenschutz-Hinweis &amp; Nutzungsbedingungen</div>
-      <h2>SoundCloud verbinden</h2>
-      <div class="consent-text">
-        <p>Wenn du SoundCloud aktivierst, wird der SoundCloud-Player direkt von Servern der <b>SoundCloud Global Limited &amp; Co. KG</b> geladen. Sky FPV selbst speichert oder überträgt dabei nichts.</p>
-        <ul>
-          <li><b>Deine IP-Adresse</b>, Browser- und Geräteinformationen sowie Nutzungsdaten (z. B. welche Titel du hörst) werden an SoundCloud übertragen.</li>
-          <li>SoundCloud kann <b>Cookies</b> und ähnliche Technologien setzen und dich darüber – auch webseitenübergreifend – <b>wiedererkennen und tracken</b>, z. B. für Statistik und Werbung.</li>
-          <li>Daten können in Länder <b>außerhalb der EU</b> (z. B. USA) übertragen werden.</li>
-          <li>Für die Nutzung gelten zusätzlich die <b>Nutzungsbedingungen</b> und die <b>Datenschutzerklärung von SoundCloud</b>.</li>
-          <li>Ohne deine Zustimmung wird <b>keine Verbindung</b> zu SoundCloud aufgebaut. Du kannst die Zustimmung jederzeit unter Einstellungen → Musik widerrufen.</li>
-        </ul>
-      </div>
-      <label class="consent-check"><input type="checkbox" id="sc-accept-check"> Ich habe den Hinweis gelesen und stimme der Übertragung meiner Daten an SoundCloud zu.</label>
-      <div class="row"><button class="primary" id="sc-accept" disabled>Zustimmen &amp; verbinden</button><button id="sc-decline">Ablehnen</button></div>
-    </div>
-  </div>
-
-  <div id="musicbar" class="hidden">
-    <span class="mb-logo">♪</span><span id="mb-title">SoundCloud</span>
-    <button id="mb-play">⏸</button><button id="mb-next">⏭</button>
-    <input type="range" id="mb-vol" min="0" max="100" step="1">
-    <div id="sc-holder"></div>
-  </div>
 
   <div id="toast"></div>
   <script type="module" src="js/main.js"></script>

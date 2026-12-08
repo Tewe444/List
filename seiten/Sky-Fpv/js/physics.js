@@ -105,7 +105,7 @@ export class DroneSim {
     this.q = new THREE.Quaternion(); this.w = new THREE.Vector3();
     this.omega = [0, 0, 0, 0]; this.thrust = [0, 0, 0, 0]; this.current = [0, 0, 0, 0];
     this.integ = new THREE.Vector3(); this.wPrev = new THREE.Vector3(); this.dFilt = new THREE.Vector3(); this.gyroF = new THREE.Vector3();
-    this.propHealth = [1, 1, 1, 1]; this.propCd = [0, 0, 0, 0]; this.vibration = 0;
+    this.propHealth = [1, 1, 1, 1]; this.propCd = [0, 0, 0, 0]; this.vibration = 0; this.wake = []; this.wash = 0;
     this.spPrev = new THREE.Vector3();
     this.soc = 1; this.used = 0; this.volt = params.cells * 4.2; this.amps = 0;
     this.armed = false; this.crashed = false; this.time = 0; this.pwT = Math.random() * 100;
@@ -123,13 +123,23 @@ export class DroneSim {
     this.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
     this.omega.fill(0); this.integ.set(0, 0, 0); this.armed = false; this.crashed = false;
     this.soc = 1; this.used = 0; this.time = 0;
-    this.propHealth = [1, 1, 1, 1]; this.propCd = [0, 0, 0, 0]; this.vibration = 0;
+    this.propHealth = [1, 1, 1, 1]; this.propCd = [0, 0, 0, 0]; this.vibration = 0; this.wake = []; this.wash = 0;
     this.gyroF = new THREE.Vector3(); this.wPrev.set(0, 0, 0); this.dFilt.set(0, 0, 0); this.ampsF = 0; this.amps = 0;
   }
 
   // input: {thr 0..1, roll, pitch, yaw -1..1}, world: Kollisionswelt
   step(dt, input, world) {
     const p = this.p, s = this.s;
+    this._dt = dt;
+    // 3D-Modus: Gas Mitte = kein Schub, darüber normal, darunter drehen alle Motoren rückwärts
+    let dir = 1;
+    if (s.mode3d) {
+      const c = (input.thr - 0.5) * 2;
+      dir = c > 0.04 ? 1 : c < -0.04 ? -1 : (this.dir3d || 1);
+      if (dir !== (this.dir3d || 1) && this.armed) for (let i = 0; i < 4; i++) this.omega[i] *= 0.2;   // Motor bremst durch Null
+      this.dir3d = dir;
+      input = { ...input, thr: Math.max(0, Math.abs(c) - 0.04) / 0.96 };
+    } else this.dir3d = 1;
     // ---------- Sollwerte
     const sp = _v.set(0, 0, 0);
     const rr = s.rates;
@@ -158,7 +168,7 @@ export class DroneSim {
     const Tmax = p.kT * wmax * wmax;
     const idle = 0.055;
     // Dynamic Idle (Betaflight): Mindestdrehzahl hält die Props unter Last -> weniger Propwash, mehr Kontrolle bei Gas 0
-    const Tmin = p.kT * (Math.max(idle, 0.13) * wmax) ** 2;
+    const Tmin = p.kT * ((s.mode3d ? idle : Math.max(idle, 0.13)) * wmax) ** 2;
 
     // ---------- PID (Ratenregler, Ausgabe = Winkelbeschleunigung)
     const tq = _v2;
@@ -186,6 +196,7 @@ export class DroneSim {
         (kp * 0.7 * err.y + ki * this.integ.y - kd * 0.3 * this.dFilt.y) * Ic.y,
         (kp * err.z + ki * this.integ.z - kd * this.dFilt.z + kff * ff.z * 0.12) * Ic.z,
       );
+      if (dir < 0) tq.multiplyScalar(-1);   // umgekehrter Schub -> Stellmomente drehen sich um
     } else tq.set(0, 0, 0);
     this.wPrev.copy(this.gyroF); this.spPrev.copy(sp);
     // Gyro mit Tiefpass (~110 Hz) und 1 Schritt Verzögerung -> realistisches Nachlaufen
@@ -231,17 +242,18 @@ export class DroneSim {
       this.omega[i] = Math.max(0, w + ((I / p.kvRad) - Q - 1.5e-7 * w) / p.J * dt);
       const n = this.omega[i] / TAU;
       // Einstrom: Steigen kostet Schub; Sinken gibt KEINEN Bonus (in den eigenen Abwind)
-      const inflow = THREE.MathUtils.clamp(1 - vin / (n * p.pitch * 1.1 + 2), 0, 1.0);
+      const inflow = THREE.MathUtils.clamp(1 - dir * vin / (n * p.pitch * 1.1 + 2), 0, 1.0) * (dir < 0 ? 0.85 : 1);   // rückwärts: Prop-Profil ineffizienter
       // Beschädigter Prop: weniger Schub + Unwucht
       const ph = this.propHealth[i];
       const tt = this.pwT, nz = Math.sin(tt * (11 + i * 3.7) + i * 1.9) * 0.6 + Math.sin(tt * (23 + i * 5.3) + i * 4.1) * 0.4;
       const rev = this.turtleActive && this.turtleRev && this.turtleRev[i] ? -1 : 1;   // Turtle: Prop dreht rückwärts
-      const T = rev * p.kT * this.omega[i] ** 2 * (rev > 0 ? inflow : 1) * (0.25 + 0.75 * ph) * (1 - vrs * (0.1 + 0.14 * nz));
+      const wetF = 1 - 0.85 * ((this.propWet && this.propWet[i]) || 0);   // Prop im Wasser: kaum Schub
+      const T = wetF * dir * rev * p.kT * this.omega[i] ** 2 * (rev > 0 ? inflow : 1) * (0.25 + 0.75 * ph) * (1 - vrs * (0.1 + 0.14 * nz));
       this.thrust[i] = T; this.current[i] = Math.max(0, I);
       thrustSum += T; ampsSum += Math.max(0, I * duty);
       const r = p.rel[i];
       tauBody.x += -r.z * T; tauBody.z += r.x * T;
-      yawQ += -p.spin[i] * Q;
+      yawQ += -p.spin[i] * Q * dir;
     }
     tauBody.y += yawQ;
     // Turtle-Mode (Betaflight): auf dem Rücken liegend laufen die Motoren einer Seite rückwärts
@@ -271,6 +283,39 @@ export class DroneSim {
       tauBody.x += f * Math.sin(ang) * p.arm; tauBody.z += f * Math.cos(ang) * p.arm;
       vib += dmg * this.omega[i] / 4000;
     }
+    // Prop-Wash: eigener Abwind bleibt als Nachlauf in der Luft (wandert mit ~1,6·vh gegen die Schubrichtung).
+    // Fliegt die Drohne nach Flip/Powerloop/Richtungswechsel hindurch -> turbulente Momente + Schubverlust.
+    this.wake ||= []; this.wakeT = (this.wakeT || 0) + dt;
+    if (this.wakeT > 0.025) {
+      this.wakeT = 0;
+      const st = Math.max(0, this.thrustSum || 0) / (p.mass * G);
+      if (st > 0.15 && this.armed) this.wake.push({ p: this.pos.clone(), v: new THREE.Vector3(0, 1, 0).applyQuaternion(this.q).multiplyScalar(-1.6 * vh * dir), s: Math.min(3, st), t: this.time });
+      if (this.wake.length > 105) this.wake.shift();
+    }
+    let wash = 0;
+    if (s.propwash > 0 && this.armed) {
+      for (const w of this.wake) {
+        const age = this.time - w.t;
+        if (age < 0.12 || age > 2.6) continue;
+        const r = p.D * 1.3 + age * 1.1;
+        const tr = 0.4 * (1 - Math.exp(-age / 0.4));                    // Abwind bremst in der Luft schnell ab
+        const dx = this.pos.x - (w.p.x + w.v.x * tr), dy = this.pos.y - (w.p.y + w.v.y * tr), dz = this.pos.z - (w.p.z + w.v.z * tr);
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < r * r) wash += w.s * (1 - Math.sqrt(d2) / r) * Math.exp(-age / 1.6);
+      }
+      wash = Math.min(1.6, wash * 0.22) * s.propwash;
+    }
+    this.wash = wash;
+    if (wash > 0.01) {
+      this.pwN ||= new THREE.Vector3();
+      const k = Math.min(1, dt * 70);                                  // ~10 Hz Verwirbelung
+      this.pwN.x += ((Math.random() * 2 - 1) - this.pwN.x) * k;
+      this.pwN.y += ((Math.random() * 2 - 1) - this.pwN.y) * k * 0.5;
+      this.pwN.z += ((Math.random() * 2 - 1) - this.pwN.z) * k;
+      const tq = wash * p.mass * G * 0.25 * p.arm * 0.55;               // Größenordnung: ~14 % Schubunterschied je Seite
+      tauBody.x += this.pwN.x * tq; tauBody.z += this.pwN.z * tq; tauBody.y += this.pwN.y * tq * 0.3;
+      vib += wash * 0.4;
+    }
     this.vibration = vib;
     this.amps = ampsSum + 0.6;
     this.used += this.amps * dt / 3.6;
@@ -280,7 +325,7 @@ export class DroneSim {
     const hg = this.pos.y - this.ground;
     const ge = 1 + 0.3 * Math.max(0, 1 - hg / (p.D * 3)) ** 2;
     this.thrustSum = thrustSum;
-    thrustSum *= ge;
+    thrustSum *= ge * (1 - 0.18 * Math.min(1, this.wash || 0));          // im eigenen Nachlauf trägt der Prop schlechter
 
     // ---------- Kräfte
     const qi = _q.copy(this.q).invert();
@@ -325,10 +370,48 @@ export class DroneSim {
     const dq = this.q.clone().multiply(wq);
     this.q.set(this.q.x + dq.x, this.q.y + dq.y, this.q.z + dq.z, this.q.w + dq.w).normalize();
 
-    if (world) this.collide(world);
+    if (world) { this.collide(world); this.waterForces(world, dt); }
     // wieder auf den Füßen -> Absturz aufgehoben, neu scharfschalten möglich
     if (this.crashed && this.turtleReq && _v.set(0, 1, 0).applyQuaternion(this.q).y > 0.7 && this.vel.length() < 1.5) this.crashed = false;
     this.time += dt;
+  }
+
+  // Wasser: Drohne sinkt langsam ein (Auftrieb ~90 % des Gewichts), starker Widerstand,
+  // harter Aufschlag = Absturz, Elektronik ganz unter Wasser = aus. Props im Wasser geben kaum Schub.
+  waterForces(world, dt) {
+    const wl = world.water, p = this.p;
+    if (wl === null || wl === undefined) { this.wet = 0; return; }
+    if (this.pos.y - wl > 1.0) { this.wet = 0; this.propWet = [0, 0, 0, 0]; return; }
+    const pts = [[0, 0, 0, p.bodyR, 0.6]];
+    for (const r of p.rel) pts.push([r.x, r.y + 0.008, r.z, p.propRadius * 0.85, 0.1]);
+    this.propWet = [0, 0, 0, 0];
+    let sub = 0;
+    const qi = this.q.clone().invert();
+    for (let k = 0; k < pts.length; k++) {
+      const [x, y, z, rad, wgt] = pts[k];
+      const r = new THREE.Vector3(x, y, z);
+      const c = r.clone().applyQuaternion(this.q).add(this.pos);
+      const f = THREE.MathUtils.clamp((wl - (c.y - rad)) / (2 * rad), 0, 1);
+      if (!f) continue;
+      sub += f * wgt;
+      if (k > 0) this.propWet[k - 1] = f;
+      const Fy = 0.9 * p.mass * G * wgt * f;
+      this.vel.y += Fy / p.mass * dt;
+      const Fb = new THREE.Vector3(0, Fy, 0).applyQuaternion(qi);
+      const tq = new THREE.Vector3().crossVectors(r, Fb);
+      this.w.x += tq.x / p.I.x * dt; this.w.y += tq.y / p.I.y * dt; this.w.z += tq.z / p.I.z * dt;
+    }
+    if (sub > 0) {
+      if (!this.wet) {
+        this.impact = Math.max(this.impact, -this.vel.y);
+        if (this.armed && -this.vel.y > this.s.crashSpeed * 0.9) this.crashed = true;   // harter Aufschlag
+        this.vel.y *= 0.45; this.splash = Math.min(1, -this.vel.y / 6 + 0.3);
+      }
+      this.vel.multiplyScalar(Math.exp(-6 * sub * dt));
+      this.w.multiplyScalar(Math.exp(-10 * sub * dt));
+      if (this.armed && wl - this.pos.y > 0.25) this.crashed = true;                     // Elektronik abgesoffen
+    }
+    this.wet = sub;
   }
 
   collide(world) {
@@ -363,7 +446,7 @@ export class DroneSim {
           const hit = side ? (-vn) * 0.05 + this.omega[k] / 14000 : Math.max(0, (-vn - 4) * 0.05);
           if (hit > 0.02) { this.propHealth[k] = Math.max(0, this.propHealth[k] - hit); this.propCd[k] = 0.12; this.propHit = true; }
         }
-        if (ct.water) { this.crashed = true; this.vel.multiplyScalar(0.2); continue; }
+        if (ct.water) continue;   // Wasser: Auftrieb/Widerstand in waterForces()
         const rn = new THREE.Vector3().crossVectors(r, n);
         const k = 1 / p.mass + n.dot(new THREE.Vector3().crossVectors(rn.clone().applyMatrix3(IinvW), r));
         const e = Math.abs(vn) > 2 ? 0.25 : 0.05;

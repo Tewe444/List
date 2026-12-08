@@ -251,4 +251,51 @@ export const MAPS = {
       return { props: P, pylons: [], gateStart: P.length - gates.length, scatter: { trees: 6000, rocks: 500, bushes: 1200, treeline: 520, exclude: (x, z) => Math.abs(x - meta.damX) < 60 && Math.abs(z - meta.damZ) < 110 } };
     },
   },
+  harbor: {
+    title: 'Hafen & Werft', desc: 'Containerhafen am offenen Meer: Hafenbecken mit Kaimauern, Containerbrücken, Molen, Wellenbrecher mit Leuchtturm, Werft mit Baukränen, Lagerhallen und Stege.',
+    look: { sky: [4.5, 1.4, 0.006, 0.8], sun: [0xfff2e0, 3.2], water: 0x1d4652, fog: [0.0006, '#b7c6d2'] },
+    build(h) {
+      const P = [], R = rnd(73);
+      const add = (model, x, z, yaw = 0, o = {}) => P.push({ model, x, z, y: o.y ?? Math.max(0, h(x, z)), yaw, scale: o.scale || 1, tint: o.tint });
+      const stack = (x, z, yaw, n) => { for (let k = 0; k < n; k++) add('container', x, z, yaw, { y: 3 + k * 2.59, tint: TINTS[Math.floor(R() * TINTS.length)] }); };
+      // Ostkai: Containerbrücken über der Kante, dahinter Containerfelder
+      for (const z of [-40, -110, -180, -250]) add('gantry', 110, z, Math.PI / 2);
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 9; j++) { if (R() < 0.2) continue; stack(136 + i * 12, -320 + j * 36, 0, 1 + Math.floor(R() * 4)); }
+      // Westkai: Werft mit Stahlgerüsten (Schiffsrumpf im Bau), Baukränen, Silos und Lagerhalle
+      add('steel_frame', -130, -260, Math.PI / 2); add('steel_frame', -130, -200, Math.PI / 2);
+      add('tower_crane', -105, -300, 2.6); add('tower_crane', -155, -150, -0.6);
+      add('silos', -140, -60); add('conveyor', -130, -100, Math.PI / 2); add('warehouse', -130, 5, Math.PI / 2);
+      // Mittelmole mit Stegen, Pollern (Fässer) und Paletten
+      for (const x of [-50, -35, 35, 50]) add('pier', x, 18, 0, { y: 0.6 });
+      for (const z of [-60, -120]) { add('pier', -31, z, Math.PI / 2, { y: 0.6 }); add('pier', 31, z, Math.PI / 2, { y: 0.6 }); }
+      for (let i = 0; i < 20; i++) add('pallet', -12 + R() * 24, -170 + R() * 200, R() * 3, { y: 3 + Math.floor(R() * 3) * 0.144 });
+      for (let i = 0; i < 18; i++) add('barrel', (R() < 0.5 ? -17 : 17), -175 + i * 11, R() * 6, { tint: '#2a2a2a' });
+      add('shed', 0, -150, Math.PI / 2);
+      // Wellenbrecher mit Leuchtturm an der Hafeneinfahrt
+      add('water_tower', 222, -471, 0, { y: 2.2, tint: '#c8352b' });
+      for (let x = -400; x < 200; x += 9) add(['rock_a', 'rock_b', 'rock_c'][Math.floor(R() * 3)], x + R() * 4, -459 + R() * 3, R() * 6, { y: -0.5, scale: 0.8 + R() * 0.6 });
+      add('radio_mast', -405, -471, 0, { y: 2.2 });
+      // Hinterland: Lagerhallen, Schuppen, Parkhaus, Schornstein, Gleisfeld mit Containern
+      add('warehouse', -300, 150); add('warehouse', -60, 150, Math.PI); add('warehouse', 80, 245, Math.PI);
+      add('bando', -380, 240); add('shed', 200, 140); add('shed', -210, 240); add('parking', 0, 240);
+      add('chimney', -250, 60); add('water_tower', 380, 60); add('silos', 270, 60); add('cooling_tower', -330, 380);
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) if (R() > 0.25) stack(235 + i * 22, 125 + j * 36, Math.PI / 2, 1 + Math.floor(R() * 3));
+      add('gantry', 320, 180, 0);
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) if (R() > 0.2) stack(-250 + i * 30 + (i > 2 ? 40 : 0), 110 + j * 60, R() < 0.5 ? 0 : Math.PI / 2, 1 + Math.floor(R() * 3));
+      for (const [x, z] of [[60, 130], [-160, 200], [160, 60], [-60, 60], [230, 230]]) { add(R() < 0.5 ? 'roof_shed_a' : 'roof_shed_b', x, z, R() * 6); add('scrap_pile', x + 14, z + 8, R() * 6); }
+      for (let i = 0; i < 14; i++) add('spool', 40 + R() * 40, 40 + R() * 30, R() * 6);
+      for (let k = 0; k < 6; k++) add('pipe_rack', -380 + k * 40.4, 60);
+      for (const z of [80, 210]) for (let x = -400; x <= 400; x += 40) if (Math.abs(x) > 12) add('light_pole', x, z, Math.PI / 2);
+      for (const x of [130, -130]) for (let z = -320; z <= 20; z += 50) add('light_pole', x + (x > 0 ? 28 : -28), z, x > 0 ? -Math.PI / 2 : Math.PI / 2);
+      for (let i = 0; i < 10; i++) add('car_wreck', -300 + R() * 600, 200 + (R() - 0.5) * 8, R() < 0.5 ? 0 : Math.PI);
+      // Rennstrecke: über die Mole aufs Wasser, durch die Einfahrt, unter den Containerbrücken durch, Werft, zurück
+      const pts = [[0, 100], [0, -215], [130, -375], [315, -470], [360, -250], [130, -75], [-57, -120], [-200, -300], [-330, -120], [-200, 90]];
+      pts.forEach(([x, z], i) => {
+        const [nx, nz] = pts[(i + 1) % pts.length], g = h(x, z);
+        add('gate', x, z, Math.atan2(-(nx - x), -(nz - z)), { y: g < 0.5 ? 1.5 : g });
+      });
+      return { props: P, pylons: [], gateStart: P.length - pts.length,
+        scatter: { trees: 3500, rocks: 220, bushes: 900, treeline: 300, exclude: (x, z) => (Math.abs(x) < 460 && z > -520 && z < 290) || h(x, z) < 2 } };
+    },
+  },
 };

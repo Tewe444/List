@@ -17,7 +17,7 @@ export class Renderer {
       uniforms: {
         tColor: { value: null }, tDepth: { value: null }, uRes: { value: new THREE.Vector2() }, uNear: { value: 0.05 }, uFar: { value: 6000 },
         uFocus: { value: 30 }, uDof: { value: 0.3 }, uFisheye: { value: 0.6 }, uAnalog: { value: 0 }, uNoise: { value: 0 },
-        uTime: { value: 0 }, uExposure: { value: 1.0 }, uFlash: { value: 0 },
+        uTime: { value: 0 }, uExposure: { value: 1.0 }, uFlash: { value: 0 }, uUnder: { value: 0 },
       },
     });
     const g = new THREE.BufferGeometry();
@@ -36,6 +36,7 @@ export class Renderer {
   setScale(s) { this.scale = s; this.resize(); }
 
   resize() {
+    if (this.r.xr && this.r.xr.isPresenting) return;   // Größe bestimmt die VR-Brille
     const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, 2) * this.scale;
     this.r.setPixelRatio(pr);
     this.r.setSize(w, h, false);
@@ -47,7 +48,8 @@ export class Renderer {
     this.post.uniforms.uRes.value.set(W, H);
   }
 
-  render(scene, camera, fx) {
+  // vp = [x, y, b, h] in CSS-Pixeln: Ausgabe nur in diesen Bildschirmbereich (Cardboard: ein Auge je Hälfte)
+  render(scene, camera, fx, vp) {
     const u = this.post.uniforms;
     this.r.setRenderTarget(this.rt);
     this.r.render(scene, camera);
@@ -55,8 +57,11 @@ export class Renderer {
     u.tColor.value = this.rt.texture;
     u.tDepth.value = this.rt.depthTexture;
     u.uNear.value = camera.near; u.uFar.value = camera.far;
+    u.uUnder.value = 0;
     Object.entries(fx).forEach(([k, v]) => { if (u[k]) u[k].value = v; });
     if (this.perf) u.uDof.value = 0;   // Tiefenschärfe kostet am meisten
+    if (vp) { this.r.setViewport(...vp); this.r.setScissor(...vp); this.r.setScissorTest(true); }
     this.r.render(this.postScene, this.postCam);
+    if (vp) { this.r.setScissorTest(false); this.r.setViewport(0, 0, innerWidth, innerHeight); }
   }
 }
