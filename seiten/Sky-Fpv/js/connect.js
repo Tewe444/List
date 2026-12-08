@@ -1,5 +1,7 @@
 // Sky FPV – "Handy & VR-Brille": QR-Code mit der HTTPS-Adresse im WLAN + Anleitung für Cardboard und Meta Quest
 const QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm';
+// Brillen-Profil "Google Cardboard (2015)" – diesen Code verlangen die Cardboard-App und Chrome beim ersten VR-Start
+const VIEWER = 'https://google.com/cardboard/cfg?p=CgZHb29nbGUSEkNhcmRib2FyZCBJL08gMjAxNR2ZuxY9JbbzfT0qEAAASEIAAEhCAABIQgAASEJYADUpXA89OgiCc4Y-MCqJPlAAYAM';
 
 // beste Adresse zuerst: Heimnetz (192.168.x, 10.x, 172.16–31.x) vor VPN (100.x) und virtuellen Adaptern (192.168.56.x)
 const rank = (ip) => (/^192\.168\.56\./.test(ip) ? 5 : /^192\.168\./.test(ip) ? 0 : /^10\./.test(ip) ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ? 2 : /^100\./.test(ip) ? 4 : 3);
@@ -32,9 +34,12 @@ export async function showConnect(app) {
     <h2>Handy &amp; VR-Brille</h2>
     <div class="connect-cols">
       <div class="qr-wrap">
+        <b>1. Mit der Handy-Kamera scannen – öffnet das Spiel</b>
         <div id="qr-img" class="qr-img"></div>
         <div id="qr-url" class="qr-url"></div>
         ${ips.length > 1 ? `<select id="qr-ip">${ips.map((ip) => `<option>${ip}</option>`).join('')}</select>` : ''}
+        <b>2. Brillen-Code – nur wenn die Cardboard-App oder Chrome nach dem QR-Code der Brille fragt</b>
+        <div id="qr-viewer" class="qr-img"></div>
         ${port ? '' : '<p class="warn">HTTPS ist aus (openssl fehlt) – ohne HTTPS gehen VR-Brille und Kopf-Tracking nicht.</p>'}
       </div>
       <div class="connect-help">
@@ -67,6 +72,8 @@ export async function showConnect(app) {
       const qrcode = mod.default || mod;
       const qr = qrcode(0, 'M'); qr.addData(u); qr.make();
       box.querySelector('#qr-img').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true });
+      const qv = qrcode(0, 'L'); qv.addData(VIEWER); qv.make();
+      box.querySelector('#qr-viewer').innerHTML = qv.createSvgTag({ cellSize: 6, margin: 3, scalable: true });
     } catch {
       box.querySelector('#qr-img').innerHTML = '<p class="warn">QR-Code braucht Internet – Adresse unten abtippen.</p>';
     }
