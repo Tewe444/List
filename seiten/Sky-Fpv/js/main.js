@@ -196,6 +196,8 @@ class App {
     }));
     $('btn-start').onclick = () => {
       if (this.viewMode === 'screen') return this.startFlight();
+      // Cardboard läuft im Handy-Browser, nicht am PC: am PC stattdessen den QR-Code zeigen
+      if (this.viewMode === 'cardboard' && !matchMedia('(pointer: coarse)').matches) { this.toast('Cardboard: QR-Code mit dem iPhone scannen – das Spiel läuft dann in Safari'); return showConnect(this); }
       this.vr.start(this.viewMode === 'vr' ? 'xr' : 'cardboard').then(() => this.startFlight());   // im Klick starten (Browser-Vorgabe)
     };
     $('b-connect').onclick = () => showConnect(this);
