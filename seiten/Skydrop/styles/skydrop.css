@@ -59,16 +59,9 @@ x-peer.has-skin .icon-wrapper {
     transform: scale(1.05);
 }
 
+/* while you drag your icon around, the home spot stays empty (no copy left behind) */
 .sky-home.empty .sky-body {
-    background: transparent;
-    background-image: none;
-    box-shadow: none;
-    border: 2px dashed var(--border-color);
-    box-sizing: border-box;
-}
-
-.sky-home.empty .sky-body > .icon {
-    color: var(--border-color);
+    visibility: hidden;
 }
 
 /* ---------- Playground with floating skins ---------- */
@@ -306,7 +299,9 @@ x-peers {
 x-peers > x-peer {
     position: absolute;
     pointer-events: auto;
-    transition: left 500ms ease, top 500ms ease;
+    /* offset while its owner drags it around (left/top are animated by RingLayout) */
+    translate: var(--sky-dx, 0px) var(--sky-dy, 0px);
+    transition: translate 160ms linear;
 }
 
 /* ---------- Receive dialogs in the style of AirDrop ---------- */
@@ -420,4 +415,13 @@ x-peers > x-peer {
 x-peer .device-name[data-ping]:not([data-ping=""])::after {
     content: attr(data-ping);
     display: block;
+}
+
+/* a device whose owner is moving its icon floats above the others */
+x-peers > x-peer.sky-away {
+    z-index: 3;
+}
+
+x-peers > x-peer.sky-dragged x-icon {
+    transform: scale(1.08);
 }

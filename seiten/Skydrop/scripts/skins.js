@@ -65,6 +65,7 @@ class RingLayout {
     }
 
     static FIRST_RING = 3;
+    static MOVE_DURATION = 2200; // ms for moving to another ring
     static PING_STEPS = [15, 50, 120, 300]; // ms: each step further out is one ring further away
 
     static showPing($peer, ping) {
@@ -135,7 +136,7 @@ class RingLayout {
             const step = m => Math.max(minStep, Math.min(Math.PI / 3, 2 * maxAngle / m));
             const arc = (m, shift) => Array.from({length: m}, (_, i) => {
                 const a = -Math.PI / 2 + (i - (m - 1) / 2 + shift) * step(m);
-                return {a, left: x0 + r * Math.cos(a) - iconX, top: y0 + r * Math.sin(a) - iconY};
+                return {a, r, left: x0 + r * Math.cos(a) - iconX, top: y0 + r * Math.sin(a) - iconY};
             });
 
             let placedHere = 0;
@@ -154,13 +155,62 @@ class RingLayout {
             carry = group.slice(placedHere);
         }
 
+        this._geo = {x0, y0, iconX, iconY};
         $list.forEach(($peer, i) => {
             // no room left on the rings: line them up above the footer
-            const spot = spots.get($peer) || {left: Math.max(8, x0 - pw / 2 + (i % 5 - 2) * (pw + 4)), top: Math.max(minTop, maxBottom - ph)};
-            $peer.style.left = `${Math.round(spot.left)}px`;
-            $peer.style.top = `${Math.round(spot.top)}px`;
+            let spot = spots.get($peer);
+            if (!spot) {
+                const left = Math.max(8, x0 - pw / 2 + (i % 5 - 2) * (pw + 4));
+                const top = Math.max(minTop, maxBottom - ph);
+                // describe it as angle + distance too, so moving there is just as smooth
+                const dx = left + iconX - x0, dy = top + iconY - y0;
+                spot = {left, top, a: Math.atan2(dy, dx), r: Math.hypot(dx, dy)};
+            }
+            this._moveTo($peer, spot);
             RingLayout.showPing($peer, this._pings[$peer.id]);
         });
+    }
+
+    // Moves a tile to its spot. Between two ring spots it glides along a curve around your icon
+    // (radius and angle change together), slowly and with soft start and end.
+    _moveTo($peer, spot) {
+        const place = (left, top) => {
+            $peer.style.left = `${Math.round(left)}px`;
+            $peer.style.top = `${Math.round(top)}px`;
+        };
+
+        const from = $peer._skyPolar;
+        if (!from) {
+            // first time: put it there directly
+            $peer._skyPolar = {a: spot.a, r: spot.r};
+            place(spot.left, spot.top);
+            return;
+        }
+
+        const target = $peer._skyTarget;
+        if (target && Math.abs(target.a - spot.a) < 0.001 && Math.abs(target.r - spot.r) < 0.5) return; // already going there
+        if (Math.abs(from.a - spot.a) < 0.001 && Math.abs(from.r - spot.r) < 0.5) {
+            $peer._skyPolar = {a: spot.a, r: spot.r};
+            place(spot.left, spot.top);
+            return;
+        }
+
+        cancelAnimationFrame($peer._skyAnim);
+        $peer._skyTarget = {a: spot.a, r: spot.r};
+        const start = performance.now();
+        const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        const step = now => {
+            const t = Math.min(1, (now - start) / RingLayout.MOVE_DURATION);
+            const p = ease(t);
+            const a = from.a + (spot.a - from.a) * p;
+            const r = from.r + (spot.r - from.r) * p;
+            $peer._skyPolar = {a, r};
+            const g = this._geo;
+            place(g.x0 + r * Math.cos(a) - g.iconX, g.y0 + r * Math.sin(a) - g.iconY);
+            if (t < 1) $peer._skyAnim = requestAnimationFrame(step);
+            else $peer._skyTarget = null;
+        };
+        $peer._skyAnim = requestAnimationFrame(step);
     }
 }
 
@@ -194,7 +244,7 @@ class SkinUI {
         Events.on('peers', e => e.detail.peers.forEach(peer => this._onPeerInfo(peer)));
         Events.on('peer-joined', e => this._onPeerInfo(e.detail.peer));
         Events.on('peer-disconnected', e => this._removeFloating(e.detail, true));
-        Events.on('peer-added', _ => this._decorateAllTiles());
+        Events.on('peer-added', _ => setTimeout(_ => this._reflowAll(), 0));
         Events.on('peer-display-name-changed', e => this._onPeerNameChanged(e.detail));
 
         // skin messages from the server
@@ -305,8 +355,22 @@ class SkinUI {
 
     _onConnected(msg) {
         this.myId = msg.peerId;
-        // tell the server (and everybody in our rooms) who we are
-        this._send({type: 'skin-update', skin: {...this.mySkin, x: this.myPos?.x ?? null, y: this.myPos?.y ?? null}});
+        // tell everybody in the room who we are
+        this._send({type: 'skin-update', skin: this._skinState()});
+    }
+
+    // where my icon is: offset from its home in fractions of the screen (null = at home)
+    _myOffset() {
+        if (!this.$me || !this.myPos) return {dx: null, dy: null};
+        const home = this._homeTopLeft();
+        return {
+            dx: (this.$me._left - home.left) / window.innerWidth,
+            dy: (this.$me._top - home.top) / window.innerHeight
+        };
+    }
+
+    _skinState() {
+        return {...this.mySkin, x: this.myPos?.x ?? null, y: this.myPos?.y ?? null, ...this._myOffset()};
     }
 
     setMySkin(partial) {
@@ -314,7 +378,7 @@ class SkinUI {
         SkinStore.save(this.mySkin);
         SkinUI.paint(this.$home, this.mySkin, SkinUI.myIcon());
         if (this.$me) SkinUI.paint(this.$me, this.mySkin, SkinUI.myIcon());
-        this._send({type: 'skin-update', skin: {...this.mySkin, x: this.myPos?.x ?? null, y: this.myPos?.y ?? null}});
+        this._send({type: 'skin-update', skin: this._skinState()});
         this._playAction(this.myId, 'jump');
     }
 
@@ -353,47 +417,39 @@ class SkinUI {
         if (!entry || !entry.skin) return;
         entry.skin.x = msg.x;
         entry.skin.y = msg.y;
+        entry.skin.dx = msg.dx;
+        entry.skin.dy = msg.dy;
         entry.dragging = msg.dragging;
         this._renderPeer(msg.peerId, false);
     }
 
-    _renderPeer(peerId, animateFromTile) {
+    _renderPeer(peerId) {
         const entry = this.peers[peerId];
         if (!entry || !entry.skin) return;
 
         this._decorateTile(peerId);
 
+        const $peer = document.getElementById(peerId);
+        if (!$peer) return;
+
+        // The device's own icon moves, by the same distance its owner moved it away from home.
+        // So when the owner's icon is pulled back home, it glides back to its spot on the ring here.
         const skin = entry.skin;
-        let $el = this.$floating[peerId];
-
-        if (skin.x === null || skin.y === null) {
-            // peer went home -> fly back to its tile and disappear
-            if ($el) this._removeFloating(peerId, false);
-            return;
+        const away = typeof skin.dx === 'number' && typeof skin.dy === 'number';
+        let tx = 0, ty = 0;
+        if (away) {
+            const w = document.documentElement.clientWidth;
+            const h = document.documentElement.clientHeight;
+            tx = skin.dx * w;
+            ty = skin.dy * h;
+            // keep it on screen
+            tx = Math.min(w - $peer.offsetWidth - $peer.offsetLeft, Math.max(-$peer.offsetLeft, tx));
+            ty = Math.min(h - $peer.offsetHeight - $peer.offsetTop, Math.max(-$peer.offsetTop, ty));
         }
-
-        const target = this._toPx(skin);
-
-        if (!$el) {
-            $el = this._createFloating(peerId, skin, entry.name, false);
-            $el.addEventListener('click', _ => this._poke(peerId));
-            this.$floating[peerId] = $el;
-
-            // start at the peer's tile if visible, otherwise appear in place
-            const $tile = document.getElementById(peerId)?.querySelector('x-icon');
-            const start = $tile ? this._rectCenterAsTopLeft($tile.getBoundingClientRect()) : target;
-            $el.classList.add('no-transition');
-            this._place($el, start.left, start.top);
-            void $el.offsetWidth; // flush
-            $el.classList.remove('no-transition');
-            requestAnimationFrame(_ => this._place($el, target.left, target.top));
-        }
-        else {
-            SkinUI.paint($el, skin, this._iconOf(peerId));
-            $el.querySelector('.sky-name').textContent = entry.name;
-            $el.classList.toggle('dragging', !!entry.dragging);
-            this._place($el, target.left, target.top);
-        }
+        $peer.classList.toggle('sky-away', away);
+        $peer.classList.toggle('sky-dragged', away && !!entry.dragging);
+        $peer.style.setProperty('--sky-dx', `${Math.round(tx)}px`);
+        $peer.style.setProperty('--sky-dy', `${Math.round(ty)}px`);
     }
 
     _removeFloating(peerId, immediately) {
@@ -432,12 +488,7 @@ class SkinUI {
     }
 
     _reflowAll() {
-        Object.keys(this.$floating).forEach(peerId => {
-            const entry = this.peers[peerId];
-            if (!entry?.skin || entry.skin.x === null) return;
-            const target = this._toPx(entry.skin);
-            this._place(this.$floating[peerId], target.left, target.top);
-        });
+        Object.keys(this.peers).forEach(peerId => this._renderPeer(peerId));
         if (this.$me && this.myPos) {
             const target = this._toPx(this.myPos);
             this._place(this.$me, target.left, target.top);
@@ -693,6 +744,7 @@ class SkinUI {
                 type: 'skin-move',
                 x: this.myPos ? this.myPos.x : null,
                 y: this.myPos ? this.myPos.y : null,
+                ...this._myOffset(),
                 dragging: dragging,
                 final: final
             });
