@@ -1,0 +1,423 @@
+/*
+   Skydrop additions (skins, playground, skin dialog), styled like the rest of the PairDrop UI.
+   Loaded after styles-main.css and styles-deferred.css.
+*/
+
+/* ---------- Skin disc: same shape and gradient as PairDrop's peer icon, tinted with the skin color ---------- */
+
+.sky-body,
+x-peer.has-skin .icon-wrapper {
+    --skin-color: var(--primary-color);
+    border-radius: 50%;
+    background: var(--skin-color);
+    background-image: linear-gradient(45deg, var(--skin-color) 40%, color-mix(in srgb, var(--skin-color) 70%, white) 100%);
+    box-shadow: 0 3px 4px 0 rgba(0, 0, 0, 0.14),
+        0 1px 8px 0 rgba(0, 0, 0, 0.12),
+        0 3px 3px -2px rgba(0, 0, 0, 0.4);
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.sky-body {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sky-body > .icon {
+    width: 45%;
+    height: 45%;
+    color: white;
+    pointer-events: none;
+}
+
+x-peer.has-skin .icon-wrapper {
+    position: relative;
+    align-items: center;
+    justify-content: center;
+}
+
+
+/* ---------- Own skin in the footer (where PairDrop shows its logo) ---------- */
+
+.sky-home {
+    flex: 0 0 auto;
+    width: 80px;
+    height: 80px;
+    font-size: 80px;
+    margin: -10px auto 8px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: transform 150ms;
+}
+
+.sky-home:hover {
+    transform: scale(1.05);
+}
+
+.sky-home.empty .sky-body {
+    background: transparent;
+    background-image: none;
+    box-shadow: none;
+    border: 2px dashed var(--border-color);
+    box-sizing: border-box;
+}
+
+.sky-home.empty .sky-body > .icon {
+    color: var(--border-color);
+}
+
+/* ---------- Playground with floating skins ---------- */
+
+#sky-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.sky-avatar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 80px;
+    height: 80px;
+    font-size: 80px;
+    pointer-events: auto;
+    cursor: pointer;
+    touch-action: none;
+    transition: transform 140ms linear, opacity 300ms;
+    will-change: transform;
+}
+
+.sky-avatar.me {
+    cursor: grab;
+}
+
+.sky-avatar.dragging {
+    cursor: grabbing;
+    transition: transform 90ms linear;
+}
+
+.sky-avatar .sky-body {
+    transition: transform 150ms;
+}
+
+.sky-avatar.dragging .sky-body {
+    transform: scale(1.1);
+}
+
+.sky-avatar.no-transition {
+    transition: none !important;
+}
+
+.sky-avatar.going-home {
+    transition: transform 400ms ease-out, opacity 400ms;
+}
+
+.sky-avatar.fade-out {
+    opacity: 0;
+}
+
+/* name label like PairDrop's badges */
+.sky-name {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-top: 6px;
+    padding: 0 0.3rem;
+    border-radius: 0.4rem;
+    background-color: var(--badge-color);
+    color: white;
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* ---------- Skin dialog ---------- */
+
+.skin-preview {
+    width: 88px;
+    height: 88px;
+    font-size: 88px;
+}
+
+.skin-label {
+    margin-bottom: 8px;
+}
+
+
+.skin-color-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.skin-color-option {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    background: var(--skin-color);
+    cursor: pointer;
+}
+
+.skin-color-option.selected {
+    border-color: white;
+    box-shadow: 0 0 0 2px var(--skin-color);
+}
+
+.skin-hint {
+    opacity: 0.8;
+}
+
+.about-credit {
+    margin: 6px 0 4px;
+    opacity: 0.8;
+}
+
+.about-credit a {
+    color: inherit;
+}
+
+/* ---------- Skin actions ---------- */
+
+.act-jump { animation: sky-jump 650ms cubic-bezier(.3, .7, .4, 1); }
+.act-spin { animation: sky-spin 800ms cubic-bezier(.5, 0, .3, 1); }
+.act-dance { animation: sky-dance 1200ms ease-in-out; }
+.act-wave { animation: sky-wiggle 700ms ease-in-out; }
+.act-heart { animation: sky-pulse 700ms ease-in-out; }
+.act-poke { animation: sky-poke 500ms ease-in-out; }
+
+@keyframes sky-jump {
+    0% { transform: translateY(0) scale(1, 1); }
+    15% { transform: translateY(0) scale(1.15, 0.85); }
+    45% { transform: translateY(-38px) scale(0.92, 1.08); }
+    75% { transform: translateY(0) scale(1.1, 0.9); }
+    100% { transform: translateY(0) scale(1, 1); }
+}
+
+@keyframes sky-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes sky-dance {
+    0%, 100% { transform: translate(0, 0) rotate(0); }
+    12% { transform: translate(-8px, -6px) rotate(-14deg); }
+    25% { transform: translate(8px, 0) rotate(14deg); }
+    37% { transform: translate(-8px, -6px) rotate(-14deg); }
+    50% { transform: translate(8px, 0) rotate(14deg); }
+    62% { transform: translate(0, -14px) rotate(0) scale(1.1); }
+    75% { transform: translate(-6px, 0) rotate(-10deg); }
+    87% { transform: translate(6px, -4px) rotate(10deg); }
+}
+
+@keyframes sky-wiggle {
+    0%, 100% { transform: rotate(0); }
+    20% { transform: rotate(-18deg); }
+    40% { transform: rotate(16deg); }
+    60% { transform: rotate(-12deg); }
+    80% { transform: rotate(8deg); }
+}
+
+@keyframes sky-pulse {
+    0%, 100% { transform: scale(1); }
+    30% { transform: scale(1.25); }
+    55% { transform: scale(0.95); }
+    75% { transform: scale(1.12); }
+}
+
+@keyframes sky-poke {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-9px) rotate(-6deg); }
+    40% { transform: translateX(8px) rotate(5deg); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(4px); }
+}
+
+.sky-particle {
+    position: fixed;
+    z-index: 16;
+    width: 26px;
+    height: 26px;
+    color: var(--primary-color);
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    animation: sky-float-up 1500ms ease-out forwards;
+    opacity: 0;
+}
+
+@keyframes sky-float-up {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+    15% { opacity: 1; transform: translate(calc(-50% + var(--dx, 0px) * 0.3), -90%) scale(1.1); }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), -400%) scale(0.9); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .act-jump, .act-spin, .act-dance, .act-wave, .act-heart, .act-poke {
+        animation-duration: 1ms;
+    }
+}
+
+.sky-particle.heart {
+    color: #ea4335;
+}
+
+.sky-particle svg {
+    width: 100%;
+    height: 100%;
+}
+
+/* drop target while dragging your own icon over a device */
+x-peer[sky-drop] x-icon {
+    transform: scale(1.1);
+}
+
+x-peer[sky-drop] .icon-wrapper,
+.sky-avatar[sky-drop] .sky-body {
+    box-shadow: 0 0 0 3px white;
+}
+
+/* ---------- Layout: no install/language buttons, no instruction text ---------- */
+
+x-instructions {
+    display: none !important;
+}
+
+/* devices sit on the rings (positions set by RingLayout in skins.js) */
+x-peers {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    display: block;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+x-peers > x-peer {
+    position: absolute;
+    pointer-events: auto;
+    transition: left 500ms ease, top 500ms ease;
+}
+
+/* ---------- Receive dialogs in the style of AirDrop ---------- */
+
+:is(#receive-request-dialog, #receive-file-dialog, #receive-text-dialog) x-paper {
+    max-width: 320px;
+    padding: 24px 16px 16px;
+    border-radius: 22px;
+    background-color: #1c1c1e;
+    align-items: center;
+    text-align: center;
+}
+
+.air-avatar {
+    flex: 0 0 auto;
+    width: 64px;
+    height: 64px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    background-image: linear-gradient(180deg, #a3a8b4, #7d8290);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+:is(#receive-request-dialog, #receive-file-dialog, #receive-text-dialog) x-paper > .row {
+    background: none;
+    margin: 0;
+    padding: 0;
+}
+
+:is(#receive-request-dialog, #receive-file-dialog, #receive-text-dialog) .dialog-title {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 22px;
+    margin: 0 0 4px;
+}
+
+:is(#receive-request-dialog, #receive-file-dialog, #receive-text-dialog) .p-2 {
+    padding: 0;
+}
+
+:is(#receive-request-dialog, #receive-file-dialog, #receive-text-dialog) .file-description,
+:is(#receive-request-dialog, #receive-file-dialog, #receive-text-dialog) .display-name-wrapper {
+    font-size: 14px;
+    line-height: 20px;
+    color: rgb(235 235 245 / 0.6);
+}
+
+:is(#receive-request-dialog, #receive-file-dialog, #receive-text-dialog) .display-name.badge {
+    background: none;
+    padding: 0;
+    color: white;
+    font-weight: 600;
+}
+
+:is(#receive-request-dialog, #receive-file-dialog, #receive-text-dialog) .file-name {
+    color: white;
+    margin-top: 4px;
+}
+
+:is(#receive-request-dialog, #receive-file-dialog) .file-preview {
+    margin-top: 12px;
+}
+
+:is(#receive-request-dialog, #receive-file-dialog) .file-preview :is(img, video) {
+    max-width: 100%;
+    max-height: 200px;
+    border-radius: 12px;
+}
+
+#receive-text-dialog #text {
+    margin-top: 12px;
+    border-radius: 12px;
+    background-color: #2c2c2e !important;
+    text-align: left;
+}
+
+:is(#receive-request-dialog, #receive-file-dialog, #receive-text-dialog) .btn-row {
+    width: 100%;
+    margin: 20px 0 0;
+    gap: 8px;
+    flex-wrap: nowrap;
+}
+
+:is(#receive-request-dialog, #receive-file-dialog, #receive-text-dialog) .btn {
+    margin: 0;
+    height: 44px;
+    border-radius: 12px;
+    background-color: #3a3a3c;
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+:is(#accept-request, #download-btn, #share-btn, #copy) {
+    background-color: var(--primary-color) !important;
+}
+
+:is(#receive-request-dialog, #receive-file-dialog, #receive-text-dialog) .btn:before {
+    border-radius: 12px;
+}
+
+/* ping test result next to the device name */
+x-peer .device-name[data-ping]:not([data-ping=""])::after {
+    content: attr(data-ping);
+    display: block;
+}

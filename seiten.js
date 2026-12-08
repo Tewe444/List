@@ -237,4 +237,12 @@ const SEITEN = [
     bild: "seiten/Encoder/logo.svg",
     zeigeInfo: false
   },
+  {
+    id: "skydrop",
+    kategorie: "useful",
+    name: "Skydrop",
+    ordner: "Skydrop",
+    bild: "seiten/Skydrop/images/skydrop-logo.svg",
+    zeigeInfo: false
+  },
 ];
