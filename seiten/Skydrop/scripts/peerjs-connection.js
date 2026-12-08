@@ -198,13 +198,20 @@ class PeerJSConnection {
         const peer = this._peer;
         if (!peer || peer.destroyed || peer.disconnected) return;
 
-        // look at every slot above mine: after devices leave there can be gaps,
-        // and a device behind a gap would otherwise never be found
+        // slots near the known ones are checked often; the rest only every 30 s,
+        // so a device behind a gap is still found without flooding the PeerJS server
+        const known = Object.values(this._conns).map(conn => conn._skySlot ?? -1);
+        const near = Math.max(this._slot, ...known) + 4;
         const upTo = SKY_SLOTS;
+        this._farProbe = this._farProbe || {};
 
         for (let slot = this._slot + 1; slot < upTo; slot++) {
             const existing = this._slotConns[slot];
             if (existing && (existing.open || Date.now() - existing._skyStarted < 8000)) continue;
+            if (slot >= near && !existing?.open) {
+                if (Date.now() - (this._farProbe[slot] || 0) < 30000) continue;
+                this._farProbe[slot] = Date.now();
+            }
             if (existing) existing.close();
 
             const conn = peer.connect(this._slotId(slot), {reliable: true, serialization: 'binary'});
