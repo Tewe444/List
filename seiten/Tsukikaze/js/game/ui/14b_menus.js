@@ -1,6 +1,6 @@
 // =============================================================================
 //  14b MENUS: screen framework, main menu, save slots, character creator,
-//             settings (graphics / audio + SoundCloud / controls / game), pause
+//             settings (graphics / audio / controls / game), pause
 // =============================================================================
 const SCREENS = {};
 function h(tag, a = {}, ...kids) { const e = document.createElement(tag); for (const k in a) { if (k === 'cls') e.className = a[k]; else if (k === 'html') e.innerHTML = a[k]; else if (k.startsWith('on')) e.addEventListener(k.slice(2), a[k]); else if (k === 'style') e.style.cssText = a[k]; else e.setAttribute(k, a[k]); } for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); return e; }
@@ -67,7 +67,7 @@ function showSlots(mode) {
     const el = h('div', { cls: 'slot', tabindex: 0, onclick: async () => { if (mode === 'load') { if (!s.empty) startGame(s.slot); } else { if (!s.empty && !(await askConfirm('Spielstand ' + (s.slot + 1) + ' überschreiben?', 'Überschreiben'))) return; beginNewGame(s.slot); } } }, h('div', {}, h('b', {}, 'Speicherplatz ' + (s.slot + 1) + (s.empty ? '' : ' · ' + s.name)), h('br'), info), !s.empty ? h('button', { cls: 'btn small red', onclick: async e => { e.stopPropagation(); if (await askConfirm('Spielstand ' + (s.slot + 1) + ' (' + s.name + ') endgültig löschen? Das kann nicht rückgängig gemacht werden.', 'Löschen')) { deleteSave(s.slot); try { if (localStorage.getItem('tk_last') === String(s.slot)) localStorage.removeItem('tk_last'); } catch (er) { } notify('Spielstand gelöscht.'); showSlots(mode); } } }, '🗑 Löschen') : null); slots.appendChild(el); }
   p.appendChild(h('div', { style: 'margin-top:14px' }, h('button', { cls: 'btn', onclick: () => { main.innerHTML = ''; } }, '‹ Zurück'))); main.appendChild(p); focusFirst(p);
 }
-function showCreditsPanel() { const main = $('menuMain'); main.innerHTML = ''; main.appendChild(h('div', { cls: 'panel' }, h('h2', {}, 'Mitwirkende'), h('p', { html: '<b>SKY GAMES PRESENT</b><br>月風 · TSUKIKAZE<br><br><b>Ein Spiel von Valle</b><br><br>Welt, Figuren, Tiere und Animationen wurden prozedural erzeugt (Blender-Skripte & Echtzeit-Generator).<br>Engine: three.js · Physik: Rapier · Musik: prozedurales Orchester, optional deine SoundCloud-Playlist.<br><br>Hoshijima und alle Figuren sind frei erfunden.' }))); }
+function showCreditsPanel() { const main = $('menuMain'); main.innerHTML = ''; main.appendChild(h('div', { cls: 'panel' }, h('h2', {}, 'Mitwirkende'), h('p', { html: '<b>SKY GAMES PRESENT</b><br>月風 · TSUKIKAZE<br><br><b>Ein Spiel von Valle</b><br><br>Welt, Figuren, Tiere und Animationen wurden prozedural erzeugt (Blender-Skripte & Echtzeit-Generator).<br>Engine: three.js · Physik: Rapier · Musik: prozedurales Orchester.<br><br>Hoshijima und alle Figuren sind frei erfunden.' }))); }
 // --------------------------------------------------------- character creator
 const HAIRS = [['hair_topknot', 'Chonmage (Haarknoten)'], ['hair_short', 'Kurz'], ['hair_tied', 'Zopf'], ['hair_wild', 'Wild'], ['hair_bun', 'Dutt'], ['hair_long', 'Lang'], [null, 'Kahl']];
 const BEARDS = [[null, 'Keiner'], ['beard_mustache', 'Schnurrbart'], ['beard_goatee', 'Spitzbart'], ['beard_full', 'Vollbart']];
@@ -124,15 +124,6 @@ function settingsAudio(body) {
   const A = SETTINGS.audio; const ch = () => { saveSettings(); AUDIO.apply(); };
   for (const [k, l] of [['master', 'Gesamtlautstärke'], ['music', 'Musik'], ['sfx', 'Effekte'], ['ambience', 'Umgebung (Wind, Wellen, Tiere)'], ['ui', 'Menü-Klänge']]) body.appendChild(settingRow(A, { k, l, t: 'range', min: 0, max: 1, step: .05, f: v => Math.round(v * 100) + ' %' }, ch));
   body.appendChild(settingRow(A, { k: 'tts', l: 'Sprachausgabe der Dialoge', t: 'toggle', d: 'Figuren sprechen ihre Zeilen (Sprachsynthese des Geräts).' }, ch));
-  body.appendChild(h('h3', {}, 'SoundCloud'));
-  body.appendChild(h('p', {}, 'Füge den Link eines SoundCloud-Titels oder einer Playlist ein. Ein zweiter Klick auf „Abspielen“ pausiert den Titel.'));
-  const url = h('input', { type: 'url', placeholder: 'https://soundcloud.com/kuenstler/titel', value: A.scUrl || '', onfocus: () => INPUT.typing = true, onblur: () => INPUT.typing = false });
-  body.appendChild(h('div', { cls: 'row' }, h('label', {}, 'Titel / Playlist-Link'), url, h('span')));
-  body.appendChild(h('div', {}, h('button', { cls: 'btn', onclick: () => { const raw = url.value.trim(); const normalized = /^https?:/i.test(raw) ? raw.split('?')[0] : 'https://' + raw.replace(/^\/+/, '').split('?')[0]; A.scUrl = raw; A.scOn = !!raw; ch(); if (SNDC.widget && SNDC.currentUrl === normalized) SNDC.toggle(); else SNDC.load(raw, true); } }, '▶ Abspielen'), h('button', { cls: 'btn', onclick: () => SNDC.toggle() }, '⏯ Pause/Weiter'), h('button', { cls: 'btn', onclick: () => SNDC.prev() }, '⏮ Zurück'), h('button', { cls: 'btn', onclick: () => SNDC.next() }, '⏭ Nächster Titel'), h('button', { cls: 'btn red', onclick: () => { A.scOn = false; ch(); SNDC.stop(); } }, '■ Aus')));
-  body.appendChild(settingRow(A, { k: 'scVol', l: 'SoundCloud-Lautstärke', t: 'range', min: 0, max: 1, step: .05, f: v => Math.round(v * 100) + ' %' }, () => { ch(); SNDC.volume(); }));
-  body.appendChild(settingRow(A, { k: 'scReplace', l: 'Ersetzt die Spielmusik', t: 'toggle' }, ch));
-  body.appendChild(h('p', {}, 'Mit der Taste ' + keyName((INPUT.binds.music || [])[0]) + ' öffnest und schließt du den Player jederzeit – auch im Spiel. Die Musik läuft weiter, wenn das Fenster zu ist.'));
-  body.appendChild(h('div', {}, h('button', { cls: 'btn', onclick: () => SNDC.show(!SNDC.shown) }, 'Player-Fenster ein/aus'), h('button', { cls: 'btn', onclick: () => SNDC.prev() }, '⏮ Vorheriger Titel')));
 }
 function settingsControls(body) {
   const C = SETTINGS.controls; const ch = () => saveSettings();

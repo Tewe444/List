@@ -71,7 +71,6 @@ function enterPlay() { showMenuBackdrop(false); G.mode = 'play'; G.paused = fals
 // ------------------------------------------------------------- global keys
 function globalKeys() {
   if (INPUT.typing) return;
-  if (INPUT.pressed('music')) SNDC.show(!SNDC.shown);
   const toggle = (name, arg) => { if (UI.screen && UI.screen.name === name) closeScreen(); else if (!G.cine && !G.choosing) openScreen(name, arg); };
   if (G.mode === 'play') {
     if (INPUT.pressed('pause')) { if (TOUCH.editing) return; if (UI.modal === 'dlg') closeDialogue(UI.dlgNpc); else if (UI.screen) backScreen(); else if (!G.cine && !G.choosing) openScreen('pause'); }

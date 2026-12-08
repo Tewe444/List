@@ -54,8 +54,6 @@
       <div class="grow"><label>NPC-Stimmen</label><select data-key="npcVoices"><option value="1">An</option><option value="0">Aus</option></select><span class="gval"></span></div>
         <div class="grow"><label>Stimmen-Sprache</label><select data-key="voiceLang" data-str="1"><option value="de">Deutsch</option><option value="en">English</option></select><span class="gval"></span></div>
         <div class="grow"><label for="aVoiceVol">Stimmen-Lautstärke</label><input id="aVoiceVol" type="range" min="0" max="100" data-key="voiceVol" data-scale="100"><span class="gval"></span></div>
-      <div class="gs-sub">Radio: Zu Fuß ist das Radio stumm. Im Fahrzeug wechselst du die Sender mit Q (Sender 1–5 = SoundCloud, Sender 6 = Funkstille).</div>
-      <button class="gs-btn" onclick="window.__togglePlaylistDock&&window.__togglePlaylistDock(true)">♫ RADIO-SENDER EINRICHTEN</button>
     </section>
     <section class="gs-panel" data-p="dsp">
       <div class="grow"><label for="uiScale">HUD-Größe / Schrift</label><input id="uiScale" type="range" min="80" max="150" step="5" data-key="uiScale" data-scale="100"><span class="gval"></span></div>
@@ -176,36 +174,12 @@
 <div id="wwheel"></div>
 <div id="blackout"></div>
 <div id="devFreecamBadge">DEV FREECAM · Y = zurück<small>WASD bewegen · Maus schauen · Leertaste hoch · C runter · Shift schneller</small></div>
-<div id="playlistDock" aria-label="SoundCloud-Radio-Einstellungen" aria-modal="true" role="dialog">
- <div class="plPanel">
-  <div class="plHead"><span>♫ SOUNDCLOUD-RADIO-EINSTELLUNGEN</span><button id="plClose" type="button" title="Schließen">✕</button></div>
-  <div class="plBody">
-   <div style="color:#cbd5e1;font-size:13px;line-height:1.45">Richte bis zu fünf SoundCloud-Sender ein. Im Auto wechselst du mit <b>Q</b> oder der Radio-Taste. Das Radio läuft automatisch im Hintergrund – ohne Player-Fenster oder Play-Schaltfläche. Bei leeren Sendern hörst du nur Rauschen; bei gefüllten Sendern werden zufällige Titel und gelegentliche Radio-Ansagen abgespielt.</div>
-   <div class="plStations">
-    <div class="plStation"><b>RADIO-SENDER 1</b><label>Name<input id="radioStationName0" type="text" maxlength="24" placeholder="z. B. Lieblingsmix"></label><label>SoundCloud-Link<input id="radioStationUrl0" type="url" placeholder="https://soundcloud.com/..." autocomplete="off"></label></div>
-    <div class="plStation"><b>RADIO-SENDER 2</b><label>Name<input id="radioStationName1" type="text" maxlength="24" placeholder="z. B. Hip-Hop"></label><label>SoundCloud-Link<input id="radioStationUrl1" type="url" placeholder="https://soundcloud.com/..." autocomplete="off"></label></div>
-    <div class="plStation"><b>RADIO-SENDER 3</b><label>Name<input id="radioStationName2" type="text" maxlength="24" placeholder="z. B. Chill"></label><label>SoundCloud-Link<input id="radioStationUrl2" type="url" placeholder="https://soundcloud.com/..." autocomplete="off"></label></div>
-    <div class="plStation"><b>RADIO-SENDER 4</b><label>Name<input id="radioStationName3" type="text" maxlength="24" placeholder="z. B. Rock"></label><label>SoundCloud-Link<input id="radioStationUrl3" type="url" placeholder="https://soundcloud.com/..." autocomplete="off"></label></div>
-    <div class="plStation"><b>RADIO-SENDER 5</b><label>Name<input id="radioStationName4" type="text" maxlength="24" placeholder="z. B. Dance"></label><label>SoundCloud-Link<input id="radioStationUrl4" type="url" placeholder="https://soundcloud.com/..." autocomplete="off"></label></div>
-   </div>
-   <label class="plConsent"><input id="plConsentSC" type="checkbox"> Ich habe geprüft, dass die Nutzung im Spiel erlaubt ist. Falls für diese Art der Einbettung eine schriftliche Genehmigung erforderlich ist, liegt sie vor.</label>
-   <button class="plAction" id="saveRadioStations" type="button">RADIO-SENDER SPEICHERN</button>
-   <div class="plStatus" id="plStatus">Deine Radiosender werden nur lokal in diesem Browser gespeichert.</div>
-   <div class="plTerms">
-    <b>Hinweise / Nutzungsbedingungen</b><br>
-    SoundCloud-Tracks und Playlists werden ausschließlich über das offizielle SoundCloud-Widget geladen; es werden keine Audiodateien aus SoundCloud extrahiert oder heruntergeladen. Verwende nur Inhalte, deren Einbettung erlaubt ist. Es gelten die <a href="https://soundcloud.com/terms-of-use" target="_blank" rel="noopener">SoundCloud-Nutzungsbedingungen</a> und die <a href="https://help.soundcloud.com/hc/en-us/articles/115003453587-Embedding-a-track-or-playlist" target="_blank" rel="noopener">SoundCloud-Hinweise zum Einbetten</a>. Nach den aktuellen SoundCloud-Nutzungsbedingungen darf das Widget ohne vorherige schriftliche Zustimmung nicht so eingesetzt werden, dass SoundCloud-Inhalte an einem separaten Ziel gebündelt werden und dort einen wesentlichen Teil eines eigenen Content-Dienstes bilden. Prüfe daher vor Nutzung des Ingame-Radios, ob eine solche Zustimmung erforderlich ist.<br><br>
-    Beim Laden eines Widgets können technische Daten wie IP-Adresse, Geräte-/Browserinformationen und Cookies an SoundCloud übermittelt werden. Browser können Autoplay blockieren; auf mobilen Browsern starten eingebettete Player laut SoundCloud nicht automatisch. Dann kann das Radio erst nach einer zusätzlichen Nutzeraktion Ton abspielen. Dieser Hinweis ist keine Rechtsberatung.
-   </div>
-  </div>
- </div>
-</div>
 <div id="radioPlayerHost" aria-hidden="true"></div>
 <script src="js/boot/legacy.js?v=fg4"></script>
 <script src="js/boot/intro.js?v=fg4"></script>
 <script src="js/menu/store.js?v=fg4"></script>
 <script src="js/menu/title.js?v=fg4"></script>
 <script src="js/menu/settings.js?v=fg4"></script>
-<script src="js/menu/radio.js?v=fg4"></script>
 <script src="js/menu/extras.js?v=fg4"></script>
 <script src="js/boot/loader.js?v=fg4"></script>
 </body>

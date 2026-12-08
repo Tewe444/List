@@ -83,17 +83,17 @@ const DR={
 DR.soft.pluck=[1,0,0,2,0,0,3,0,0,2,0,0,1,0,3,0];
 const RADIO_VOICE_CLIPS=Array.from({length:26},(_,i)=>'assets/audio/radio-voice-'+(i+1)+'.mp3');
 let radioVoiceAudio=null,radioVoiceLast=-1,radioVoiceBusy=false,radioVoiceDone=null,radioTrackTransitionBusy=false;
-const STATIONS=Array.from({length:5},(_,i)=>({name:'SoundCloud '+(i+1),style:null,kind:'soundcloud',slot:i}));
-STATIONS.push({name:'Funkstille',style:null,kind:'silent',slot:-1}); // Sender ohne Ton
+// SoundCloud-Radio aus rechtlichen Gründen entfernt: nur noch der Sender ohne Ton
+const STATIONS=[{name:'Funkstille',style:null,kind:'silent',slot:-1}];
 const SC_STATION_BASE=0;
 const RADIO_OFF_INDEX=-1;
 const MUS={name:null,st:null,next:0,step:0,motif:null,station:0,guitarBus:null};
-// ---------- Ingame-Radio: fünf stille SoundCloud-Widgets, Zufallstitel und Funk-Sprüche ----------
+// ---------- Ingame-Radio (ohne externe Musik) ----------
 const PLAYLIST_STORE=(()=>{
  const empty=()=>({stations:Array.from({length:5},(_,i)=>({name:'SoundCloud '+(i+1),url:''})),consentSC:false});
  try{
   const v3=JSON.parse(localStorage.getItem('portsolara_radio_v3')||'null');
-  if(v3&&Array.isArray(v3.stations))return {stations:Array.from({length:5},(_,i)=>v3.stations[i]||{name:'SoundCloud '+(i+1),url:''}),consentSC:!!v3.consentSC};
+  if(v3&&Array.isArray(v3.stations))return {stations:Array.from({length:5},(_,i)=>v3.stations[i]||{name:'SoundCloud '+(i+1),url:''}),consentSC:false};
   const old=JSON.parse(localStorage.getItem('portsolara_radio_v2')||'null');
   if(old&&Array.isArray(old.stations))return {stations:Array.from({length:5},(_,i)=>old.stations[i]||{name:'SoundCloud '+(i+1),url:''}),consentSC:false};
   const legacy=JSON.parse(localStorage.getItem('portsolara_playlist')||'{}')||{};
@@ -103,7 +103,7 @@ const PLAYLIST_STORE=(()=>{
 let radioWidget=null,radioWidgetFrame=null,radioWidgetStation=-1,radioApiLoading=false,radioApiWaiters=[],radioRandomBusy=false,radioWidgetStarted=false,radioWidgetError=false;
 const radioLastTrackByStation={};
 window.__togglePlaylistDock=(open=true)=>togglePlaylistDock(open);
-$('saveRadioStations').addEventListener('click',saveRadioSettings);$('plClose').addEventListener('click',()=>togglePlaylistDock(false));$('playlistDock').addEventListener('click',e=>{if(e.target===$('playlistDock'))togglePlaylistDock(false);});
+if($('playlistDock')){$('saveRadioStations').addEventListener('click',saveRadioSettings);$('plClose').addEventListener('click',()=>togglePlaylistDock(false));$('playlistDock').addEventListener('click',e=>{if(e.target===$('playlistDock'))togglePlaylistDock(false);});}
 fillRadioSettings();
 
 // ================= HUD =================

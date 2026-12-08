@@ -185,7 +185,7 @@ const ACTIONS = [
   ['interact', 'Interagieren / Attentat'], ['heal', 'Heilen'], ['throw', 'Werfen (Kunai/Bombe)'], ['nextItem', 'Nächstes Wurfobjekt'],
   ['w1', 'Waffe 1 (Haupt)'], ['w2', 'Waffe 2 (Neben)'], ['w3', 'Bogen'], ['lock', 'Ziel fixieren'], ['view', 'Ego-Perspektive'],
   ['horse', 'Pferd rufen'], ['map', 'Karte'], ['inventory', 'Inventar'], ['journal', 'Tagebuch / Missionen'], ['skills', 'Training & Fähigkeiten'], ['lexikon', 'Lexikon (Suche)'], ['pause', 'Pause'],
-  ['skip', 'Überspringen'], ['chat', 'Chat (Online)'], ['bow', 'Verbeugen (Emote)'], ['focus', 'Fährtensinn'], ['music', 'SoundCloud-Player ein/aus'], ['ability', 'Rang-Fähigkeit (Kiai / Schattenschritt)'],
+  ['skip', 'Überspringen'], ['chat', 'Chat (Online)'], ['bow', 'Verbeugen (Emote)'], ['focus', 'Fährtensinn'], ['ability', 'Rang-Fähigkeit (Kiai / Schattenschritt)'],
 ];
 const DEFAULT_KEYS = {
   forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'], sprint: ['KeyC'], crouch: ['ShiftLeft', 'ShiftRight'], jump: ['Space'],

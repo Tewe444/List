@@ -2,7 +2,7 @@
 import { G } from './state.js';
 import { ACTIONS, binds, setBind, resetBinds, keyName, captureNext, setFullscreenWanted } from './input.js';
 import { setVolume } from './audio.js';
-import { setMusicUrl, applyVolume, validUrl, cleanUrl } from './music.js';
+import { applyVolume } from './music.js';
 
 const STORE = 'skyroyale.settings.v1';
 export const DEFAULTS = {
@@ -37,7 +37,7 @@ export function applySettings() {
 }
 
 // ---------- Oberfläche ----------
-const TABS = [['keys', 'Tastenbelegung'], ['slots', 'Bevorzugte Slots'], ['music', 'Musik'], ['mouse', 'Maus, Controller & Touch'], ['gfx', 'Grafik'], ['other', 'Audio & HUD']];
+const TABS = [['keys', 'Tastenbelegung'], ['slots', 'Bevorzugte Slots'], ['mouse', 'Maus, Controller & Touch'], ['gfx', 'Grafik'], ['other', 'Audio & HUD']];
 const SLIDERS = {
   mouse: [['sens', 'Mausempfindlichkeit', 0.1, 3, 0.05], ['adsSens', 'Empfindlichkeit beim Zielen', 0.2, 1.5, 0.05], ['padSens', 'Controller-Empfindlichkeit', 0.3, 2.5, 0.05], ['touchSens', 'Touch-Empfindlichkeit', 0.3, 2.5, 0.05]],
   gfx: [['fov', 'Sichtfeld (FOV)', 65, 105, 1], ['quality', 'Auflösung (Render-Skalierung)', 0.5, 1.25, 0.05], ['viewDist', 'Sichtweite', 350, 1200, 10]],
@@ -83,10 +83,6 @@ function render() {
     body += '<p class="hint" style="margin-top:0">Aufgehobene Items landen automatisch in ihrem Slot. Liegt dort schon etwas anderes, rutscht es in einen freien Slot. Andere Items nehmen bevorzugte Slots nur, wenn nichts anderes frei ist.</p>';
     for (const [k, label] of SLOT_CATS) body += `<label class="opt"><span>${label}</span><select data-slot="${k}">${['Egal', 1, 2, 3, 4, 5].map((n, i) => `<option value="${i}" ${(p[k] || 0) === i ? 'selected' : ''}>${i ? 'Slot ' + n : n}</option>`).join('')}</select></label>`;
   } else {
-    if (tab === 'music') body += `<p class="hint" style="margin-top:0">Füge den Link zu einem öffentlichen SoundCloud-Track oder einer Playlist ein (z. B. https://soundcloud.com/künstler/sets/playlist).
-      Gestreamt wird über den offiziellen SoundCloud-Player. Öffentliche Titel laufen ohne Konto. Wichtig: Ein Profil-Link spielt nur die eigenen Uploads dieses Profils – für deine Lieblingssongs leg in SoundCloud eine öffentliche Playlist an und nimm deren Link (…/sets/…). Nichts wird gespeichert oder heruntergeladen. Alle gehörten Titel stehen mit Künstler und Link unter „Credits“ im Hauptmenü.</p>
-      <label class="opt"><span>SoundCloud-Link</span><input type="text" id="music-url" spellcheck="false" placeholder="https://soundcloud.com/…" value="${(s.musicUrl || '').replace(/"/g, '&quot;')}"><button id="music-set" class="small">Übernehmen</button></label>
-      <p class="hint" id="music-status"></p>`;
     for (const [k, label, min, max, step] of SLIDERS[tab]) {
       const v = s[k];
       body += `<label class="opt"><span>${label}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${v}"><b>${fmt(k, v)}</b></label>`;
@@ -98,15 +94,6 @@ function render() {
     <div class="body">${body}</div>
     <div class="row"><button class="ghost" id="set-reset">Standard wiederherstellen</button><button id="set-close">Fertig</button></div></div>`;
   root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; try { localStorage.setItem('skyroyale.settab', tab); } catch (e) {} render(); });
-  const mb = root.querySelector('#music-set');
-  if (mb) mb.onclick = async () => {
-    const u = root.querySelector('#music-url').value.trim(), st = root.querySelector('#music-status');
-    if (u && !validUrl(u)) { st.textContent = 'Das ist kein SoundCloud-Link (muss mit https://soundcloud.com/ anfangen).'; return; }
-    s.musicUrl = u ? cleanUrl(u) : ''; save();
-    root.querySelector('#music-url').value = s.musicUrl;
-    st.textContent = u ? 'Player wird geladen …' : 'Musik entfernt.';
-    if (await setMusicUrl(u) && u) st.textContent = 'Player bereit – unten links auf ▶ klicken oder im Spiel mit ' + keyName(binds.music[0]) + ' starten. ' + keyName(binds.musicNext[0]) + ': nächster Song.';
-  };
   root.querySelectorAll('select[data-slot]').forEach(c => c.onchange = () => { s.prefSlots[c.dataset.slot] = +c.value; save(); });
   root.querySelector('#set-close').onclick = close;
   root.querySelector('#set-reset').onclick = () => {

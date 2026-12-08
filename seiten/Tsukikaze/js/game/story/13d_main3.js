@@ -182,7 +182,7 @@ async function showCredits(kind) {
   const title = { dawn: 'ENDE · Der Morgenwind', wanderer: 'ENDE · Der Wanderer', shadow: 'ENDE · Der neue Mond' }[kind];
   el.innerHTML = '<div style="font-family:Shippori Mincho;font-size:clamp(40px,7vw,90px);font-weight:800;letter-spacing:.15em">月風</div><div style="color:var(--gold);letter-spacing:.6em;margin-top:8px">TSUKIKAZE</div><div style="margin-top:30px;letter-spacing:.3em;color:var(--dim)">' + title + '</div><div id="crRoll" style="margin-top:40px;line-height:2.1;font-size:15px;color:var(--paper)"></div>';
   document.body.appendChild(el);
-  const roll = ['SKY GAMES PRESENT', 'EIN SPIEL VON VALLE', '', 'Idee, Welt & Regie — Valle', 'Figuren, Tiere & Animationen — prozedural in Blender erzeugt', 'Musik — Prozedurales Orchester · eigene SoundCloud-Playlist', '', 'Ehre: ' + Math.round(SAVE.honor) + ' · Stufe ' + SAVE.level + ' · Besiegte Gegner: ' + (SAVE.stats.kills || 0) + ' · Paraden: ' + (SAVE.stats.parries || 0), '', 'Danke fürs Spielen.'];
+  const roll = ['SKY GAMES PRESENT', 'EIN SPIEL VON VALLE', '', 'Idee, Welt & Regie — Valle', 'Figuren, Tiere & Animationen — prozedural in Blender erzeugt', 'Musik — Prozedurales Orchester', '', 'Ehre: ' + Math.round(SAVE.honor) + ' · Stufe ' + SAVE.level + ' · Besiegte Gegner: ' + (SAVE.stats.kills || 0) + ' · Paraden: ' + (SAVE.stats.parries || 0), '', 'Danke fürs Spielen.'];
   const r = el.querySelector('#crRoll'); for (const l of roll) { const d = document.createElement('div'); d.textContent = l || ' '; d.style.cssText = 'opacity:0;transition:opacity 1.2s'; r.appendChild(d); await sleep(.05); d.style.opacity = 1; await sleep(1.1); }
   await sleep(4); el.style.opacity = 0; await sleep(1.2); el.remove();
 }

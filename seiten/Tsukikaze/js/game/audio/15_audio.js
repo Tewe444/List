@@ -1,7 +1,7 @@
 // =============================================================================
 //  15 AUDIO: procedural sound effects (WebAudio), positional panning,
 //            adaptive pentatonic music (koto, shakuhachi, taiko), ambience
-//            (wind, waves, rain, birds, crickets), speech, SoundCloud
+//            (wind, waves, rain, birds, crickets), speech
 // =============================================================================
 const AUDIO = { ctx: null, master: null, bus: {}, noiseBuf: null, ready: false, mode: 'menu', modeT: 0, amb: {}, next: 0, bar: 0, scPlaying: false };
 AUDIO.init = function () {
@@ -122,31 +122,5 @@ AUDIO.ambTick = function () {
 };
 // ------------------------------------------------------------------ speech
 let _voice = null; function speak(text, pitch = 1) { if (!SETTINGS.audio.tts || !window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/\*[^*]*\*/g, '')); if (!_voice) _voice = speechSynthesis.getVoices().find(v => /^de/i.test(v.lang)) || null; if (_voice) u.voice = _voice; u.lang = 'de-DE'; u.pitch = clamp(pitch, .5, 1.8); u.rate = 1.02; u.volume = SETTINGS.audio.master; speechSynthesis.speak(u); } catch (e) { } }
-// --------------------------------------------------------------- SoundCloud
-const SNDC = { widget: null, playing: false, currentUrl: '', apiP: null,
-  api() { if (window.SC && window.SC.Widget) return Promise.resolve(); if (this.apiP) return this.apiP; this.apiP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://w.soundcloud.com/player/api.js'; s.onload = () => res(); s.onerror = () => rej(new Error('SoundCloud nicht erreichbar')); document.head.appendChild(s); }); return this.apiP; },
-  async load(url, play) {
-    url = (url || '').trim(); if (!/soundcloud\.com\//i.test(url)) { notify('Bitte einen SoundCloud-Link einfügen (z. B. https://soundcloud.com/künstler/sets/playlist).', 'red'); return; }
-    if (!/^https?:/i.test(url)) url = 'https://' + url.replace(/^\/+/, '');
-    this.currentUrl = url.split('?')[0];
-    const wrap = $('scWrap'); wrap.innerHTML = ''; wrap.classList.remove('mini');
-    // Den Player sofort mit dem vom Benutzer angeforderten auto_play erzeugen.
-    // Ein vorheriger oEmbed-fetch verliert sonst die Benutzeraktion und Browser blockieren play().
-    const src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(url.split('?')[0]) + '&auto_play=' + (play ? 'true' : 'false') + '&visual=false&show_comments=false&hide_related=true&show_teaser=false&buying=false&sharing=false&download=false&color=%23d8b46a';
-    const bar = document.createElement('div'); bar.className = 'scBar'; bar.innerHTML = '<span>♪ SOUNDCLOUD <i>[' + keyName((INPUT.binds.music || [])[0]) + ']</i></span>';
-    const ctl = document.createElement('div'); ctl.className = 'scCtl'; const mk = (t, title, fn) => { const b = document.createElement('button'); b.textContent = t; b.title = title; b.onclick = fn; ctl.appendChild(b); return b; };
-    mk('⏮', 'Vorheriger Titel', () => this.prev()); this.ppBtn = mk('▶', 'Abspielen / Pause', () => this.toggle()); mk('⏭', 'Nächster Titel', () => this.next()); mk('✕', 'Fenster schließen (Musik läuft weiter)', () => this.show(false));
-    bar.appendChild(ctl); wrap.appendChild(bar);
-    const f = document.createElement('iframe'); f.width = '100%'; f.height = '120'; f.allow = 'autoplay; encrypted-media'; f.style.border = '0'; f.src = src; wrap.appendChild(f);
-    this.playing = false; let started = false; this.playRequested = !!play;
-    try { await this.api(); const W = window.SC.Widget(f); this.widget = W; const E = window.SC.Widget.Events;
-      W.bind(E.READY, () => { this.volume(); if (this.playRequested) { W.play(); setTimeout(() => { if (!started && this.playRequested) W.play(); }, 250); setTimeout(() => { if (!started && this.playRequested) notify('Falls die Musik nicht startet: im Player ▶ drücken oder die SoundCloud-Wiedergabe erlauben.', 'blue'); }, 3500); } });
-      W.bind(E.PLAY, () => { started = true; this.playing = true; if (this.ppBtn) this.ppBtn.textContent = '⏸'; AUDIO.apply(); }); W.bind(E.PAUSE, () => { this.playing = false; if (this.ppBtn) this.ppBtn.textContent = '▶'; AUDIO.apply(); }); W.bind(E.FINISH, () => { W.next(); });
-      W.bind(E.ERROR, () => notify('SoundCloud: Dieser Titel/diese Playlist kann nicht eingebettet werden.', 'red'));
-    } catch (e) { notify('SoundCloud-Steuerung nicht erreichbar – öffne den Player mit ' + keyName((INPUT.binds.music || [])[0]) + ' und drück ▶.', 'red'); }
-  },
-  toggle() { if (this.widget) this.widget.toggle(); else if (SETTINGS.audio.scUrl) this.load(SETTINGS.audio.scUrl, true); }, next() { if (this.widget) { this.widget.next(); this.widget.play(); } }, prev() { if (this.widget) { this.widget.prev(); this.widget.play(); } },
-  shown: false, show(on) { const w = $('scWrap'); if (on && !w.children.length) { if (SETTINGS.audio.scUrl) this.load(SETTINGS.audio.scUrl, false); else { notify('Füge zuerst unter Audio & Musik einen SoundCloud-Link ein.', 'blue'); return; } } this.shown = !!on; w.classList.toggle('show', this.shown); if (this.shown) unlockPointer(); else if (G.mode === 'play' && !UI.screen && !G.cine) lockPointer(); updateCursor && updateCursor(); },
-  stop() { if (this.widget) try { this.widget.pause(); } catch (e) { } this.widget = null; this.currentUrl = ''; this.playing = false; $('scWrap').innerHTML = ''; AUDIO.apply(); },
-  volume() { if (this.widget) this.widget.setVolume(Math.round(SETTINGS.audio.scVol * SETTINGS.audio.master * 100)); },
-};
+// Musik-Player: SoundCloud wurde aus rechtlichen Gründen entfernt (leerer Platzhalter, damit der übrige Code läuft)
+const SNDC = { widget: null, playing: false, shown: false, currentUrl: '', load() {}, toggle() {}, next() {}, prev() {}, show() {}, stop() {}, volume() {} };

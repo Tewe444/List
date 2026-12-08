@@ -31,8 +31,6 @@ export const ACTIONS = [
   ['emote', 'Emote (Tanzen)', 'Sonstiges', 'KeyB', ''],
   ['scoreboard', 'Spielerliste', 'Sonstiges', 'Tab', ''],
   ['inventory', 'Inventar (halten)', 'Sonstiges', 'AltLeft', 'KeyI'],
-  ['music', 'Musik Play/Pause', 'Sonstiges', 'KeyN', ''],
-  ['musicNext', 'Nächster Song', 'Sonstiges', 'KeyJ', ''],
 ];
 const STORE = 'skyroyale.binds.v1';
 export const binds = {};
