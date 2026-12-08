@@ -86,8 +86,9 @@ class Skydrop {
         }
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker
-                .register('service-worker.js')
+                .register('service-worker.js', {updateViaCache: 'none'})
                 .then(serviceWorker => {
+                    serviceWorker.update();
                     console.log('Service Worker registered');
                     window.serviceWorker = serviceWorker
                 });

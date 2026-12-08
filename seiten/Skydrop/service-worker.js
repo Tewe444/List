@@ -1,4 +1,4 @@
-const cacheVersion = 'skydrop-v1.1.0';
+const cacheVersion = 'skydrop-v1.2.0';
 const cacheTitle = `skydrop-cache-${cacheVersion}`;
 const relativePathsToCache = [
     './',
@@ -193,7 +193,8 @@ self.addEventListener('fetch', function(event) {
         event.respondWith(
             doNotCacheRequest(event.request)
                 ? fromNetwork(event.request, 10000)
-                : fromCache(event.request)
+                // network first, so a new version always shows up; the cache is only the offline fallback
+                : fromNetwork(event.request, 4000).catch(() => fromCache(event.request)
                     .then(rsp => {
                         // if fromCache resolves to undefined fetch from network instead
                         if (!rsp) {
@@ -203,8 +204,8 @@ self.addEventListener('fetch', function(event) {
                     })
                     .catch(error => {
                         console.error("Could not retrieve request from cache:", event.request.url, error);
-                        return fromNetwork(event.request, 10000);
-                    })
+                        throw error;
+                    }))
         );
     }
 });

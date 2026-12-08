@@ -198,9 +198,9 @@ class PeerJSConnection {
         const peer = this._peer;
         if (!peer || peer.destroyed || peer.disconnected) return;
 
-        // slots are taken from the bottom, so only look a little above the highest known one
-        const known = Object.values(this._conns).map(conn => conn._skySlot ?? -1);
-        const upTo = Math.min(SKY_SLOTS, Math.max(this._slot, ...known) + 4);
+        // look at every slot above mine: after devices leave there can be gaps,
+        // and a device behind a gap would otherwise never be found
+        const upTo = SKY_SLOTS;
 
         for (let slot = this._slot + 1; slot < upTo; slot++) {
             const existing = this._slotConns[slot];
