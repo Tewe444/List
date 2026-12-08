@@ -10,7 +10,7 @@
  *
  * The class mimics PairDrop's ServerConnection (same events, same send()), so PeersManager,
  * WSPeer and the UI keep working unchanged. Every few seconds each connection is pinged;
- * the result is published as 'peer-ping' and used to place far devices on outer rings.
+ * the sum of both devices' measurements is published as 'peer-ping' and used to place far devices on outer rings.
  */
 
 const SKY_SLOTS = 16;              // max devices per network
@@ -27,7 +27,8 @@ class PeerJSConnection {
         this._conns = {};       // peerId -> open data connection (after hello)
         this._slotConns = {};   // slot -> outgoing data connection
         this._info = {};        // peerId -> device info
-        this._ping = {};        // peerId -> smoothed round trip time in ms
+        this._ping = {};        // peerId -> my smoothed round trip time to that device in ms
+        this._remotePing = {};  // peerId -> that device's smoothed round trip time to me in ms
         this._skin = null;
 
         this._myId = sessionStorage.getItem('peer_id') || PeerJSConnection._uuid();
@@ -239,6 +240,11 @@ class PeerJSConnection {
         switch (msg.type) {
             case 'ping-test':
                 conn.send({type: 'pong-test', t: msg.t});
+                // the other device tells us its own measurement, so both sides can add them up
+                if (typeof msg.their === 'number' && isFinite(msg.their)) {
+                    this._remotePing[peerId] = msg.their;
+                    this._firePing(peerId);
+                }
                 break;
             case 'pong-test':
                 this._onPong(peerId, conn, msg.t);
@@ -295,7 +301,7 @@ class PeerJSConnection {
         if (conn._skyOutgoing) Events.fire('peers', {peers: [info], ...roomInfo});
         else Events.fire('peer-joined', {peer: info, ...roomInfo});
 
-        conn.send({type: 'ping-test', t: performance.now()});
+        this._sendPing(info.id, conn);
     }
 
     _onConnClosed(conn) {
@@ -310,6 +316,7 @@ class PeerJSConnection {
     _forget(peerId) {
         delete this._conns[peerId];
         delete this._ping[peerId];
+        delete this._remotePing[peerId];
         Events.fire('peer-left', {peerId, roomType: 'ip', roomId: this._room, disconnect: true});
     }
 
@@ -323,7 +330,7 @@ class PeerJSConnection {
                 this._onConnClosed(conn);
                 return;
             }
-            if (conn.open) conn.send({type: 'ping-test', t: performance.now()});
+            if (conn.open) this._sendPing(conn._skyPeerId, conn);
         });
     }
 
@@ -333,7 +340,22 @@ class PeerJSConnection {
         const previous = this._ping[peerId];
         // smooth it so a single slow answer does not make a device jump around
         this._ping[peerId] = previous === undefined ? rtt : previous * 0.7 + rtt * 0.3;
-        Events.fire('peer-ping', {peerId, ping: this._ping[peerId]});
+        this._firePing(peerId);
+    }
+
+    _sendPing(peerId, conn) {
+        const msg = {type: 'ping-test', t: performance.now()};
+        if (this._ping[peerId] !== undefined) msg.their = Math.round(this._ping[peerId]);
+        conn.send(msg);
+    }
+
+    // distance = my ping to the other device + its ping to me, so both see the same value
+    _firePing(peerId) {
+        const own = this._ping[peerId];
+        if (own === undefined) return;
+        const remote = this._remotePing[peerId];
+        const ping = own + (remote === undefined ? own : remote);
+        Events.fire('peer-ping', {peerId, ping});
     }
 
     // ---------- API used by PeersManager, WSPeer and the skins ----------

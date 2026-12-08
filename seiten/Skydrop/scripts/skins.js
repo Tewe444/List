@@ -66,7 +66,7 @@ class RingLayout {
 
     static FIRST_RING = 3;
     static MOVE_DURATION = 2200; // ms for moving to another ring
-    static PING_STEPS = [15, 50, 120, 300]; // ms: each step further out is one ring further away
+    static PING_STEPS = [30, 100, 240, 600]; // ms, sum of both pings: each step further out is one ring further away
 
     static showPing($peer, ping) {
         const $device = $peer.querySelector('.device-name');
