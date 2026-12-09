@@ -69,7 +69,7 @@ Shader "BeyondTheSky/SpaceSkybox"
                 #if UNITY_REVERSED_Z
                     o.positionCS.z = o.positionCS.w * 1e-7;
                 #else
-                    o.positionCS.z = o.positionCS.w * (1.0 - 1e-7);
+                    o.positionCS.z = o.positionCS.w * 0.99999; // OpenGL/Browser: 1e-7 rundet weg, dann fehlen Würfelseiten
                 #endif
                 o.dir = v.positionOS.xyz;
                 return o;
