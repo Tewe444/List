@@ -76,13 +76,13 @@ namespace BeyondTheSky
                 if (!fleet.Docking) Marker(fleet.carrier.transform.position, FormatDist(Vector3.Distance(ship.transform.position, fleet.carrier.transform.position)), MarkerRed);
             }
             // Ziel von der Sternenkarte: bernsteinfarbener Punkt in Richtung des Planeten
-            ShipAutopilot ap = autopilot != null ? autopilot : fleet != null && fleet.carrier != null ? fleet.carrier.GetComponent<ShipAutopilot>() : null;
+            ShipAutopilot tap = autopilot != null ? autopilot : fleet != null && fleet.carrier != null ? fleet.carrier.GetComponent<ShipAutopilot>() : null;
             Camera mc = Camera.main;
-            if (ap != null && ap.Target != null && mc != null)
+            if (tap != null && tap.Target != null && mc != null)
             {
                 DVec3 camW = FloatingOrigin.ToWorld(mc.transform.position);
-                Vector3 dir = (ap.Target.position - camW).Normalized.ToVector3();
-                double surf = System.Math.Max(0.0, ap.Target.DistanceToSurface(FloatingOrigin.ToWorld(ship.transform.position)));
+                Vector3 dir = (tap.Target.position - camW).Normalized.ToVector3();
+                double surf = System.Math.Max(0.0, tap.Target.DistanceToSurface(FloatingOrigin.ToWorld(ship.transform.position)));
                 Marker(mc.transform.position + dir * 1000f, FormatDist(surf), MarkerTarget);
             }
             // Steuerknüppel: kleiner Punkt, wie weit die Maus auslenkt
