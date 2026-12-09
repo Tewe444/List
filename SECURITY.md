@@ -2,7 +2,7 @@ DE
 
 # DE – Sicherheitsrichtlinie
 
-## Über SkyGames 
+## Über SkyGames
 
 SkyGames ist ein nicht-kommerzielles, öffentlich einsehbares Projekt von **Studio SkyGames**. Die Website und ihre Inhalte werden derzeit weiterentwickelt. Mit SkyGames wird aktuell kein Geld verdient; die Angebote sind kostenlos.
 
