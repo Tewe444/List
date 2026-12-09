@@ -71,10 +71,9 @@ namespace BeyondTheSky
             PlayerFleet fleet = PlayerFleet.Instance;
             if (fleet != null && fleet.Active == fleet.fighter && !fleet.FighterDocked)
             {
-                string dock = fleet.Docking ? null
-                    : fleet.DockDistance <= fleet.dockRange ? $"<color={Hud.AccentHex}>N</color>   Andocken"
-                    : $"<color={Hud.FaintHex}>Korvette {FormatDist(fleet.DockDistance)}</color>";
-                if (dock != null) Hud.Label(new Rect(0, Screen.height - 140, Screen.width, 24), dock, Hud.Center);
+                if (!fleet.Docking && fleet.DockDistance <= fleet.dockRange)
+                    Hud.Label(new Rect(0, Screen.height - 140, Screen.width, 24), $"<color={Hud.AccentHex}>N</color>   Andocken", Hud.Center);
+                if (!fleet.Docking) CarrierMarker(fleet.carrier.transform.position, Vector3.Distance(ship.transform.position, fleet.carrier.transform.position));
             }
             // Steuerknüppel: kleiner Punkt, wie weit die Maus auslenkt
             Vector2 s = ship.Stick * 120f;
@@ -142,7 +141,34 @@ namespace BeyondTheSky
             return $"{p.name}  ·  {p.TypeName}  ·  {dist / 1000.0:N0} km";
         }
 
-        private static string FormatDist(float m) => m >= 1000f ? $"{m / 1000f:F1} km" : $"{m:F0} m";
+        /// <summary>Bis 10 km in Metern, bis 100 km in Kilometern, darüber in Megametern (1 Mm = 1000 km).</summary>
+        private static string FormatDist(float m) =>
+            m < 10000f ? $"{m:N0} m" : m < 100000f ? $"{m / 1000f:F1} km" : $"{m / 1000000f:F2} Mm";
+
+        private static readonly Color MarkerRed = new Color(0.95f, 0.3f, 0.25f, 0.95f);
+
+        /// <summary>Kleiner roter Punkt auf der Korvette, darunter die Entfernung. Außerhalb des Bildes: am Rand.</summary>
+        private static void CarrierMarker(Vector3 world, float dist)
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            Vector3 sp = cam.WorldToScreenPoint(world);
+            var c = new Vector2(sp.x, Screen.height - sp.y);
+            const float pad = 40f;
+            bool inside = sp.z > 0f && c.x > pad && c.x < Screen.width - pad && c.y > pad && c.y < Screen.height - pad;
+            if (!inside)
+            {
+                Vector3 dir = cam.transform.InverseTransformDirection((world - cam.transform.position).normalized);
+                Vector2 d2 = new Vector2(dir.x, -dir.y);
+                if (d2.sqrMagnitude < 1e-6f) d2 = Vector2.down;
+                d2.Normalize();
+                var mid = new Vector2(Screen.width, Screen.height) * 0.5f;
+                float sx = (mid.x - pad) / Mathf.Max(Mathf.Abs(d2.x), 1e-4f), sy = (mid.y - pad) / Mathf.Max(Mathf.Abs(d2.y), 1e-4f);
+                c = mid + d2 * Mathf.Min(sx, sy);
+            }
+            Hud.Fill(new Rect(c.x - 2.5f, c.y - 2.5f, 5f, 5f), MarkerRed);
+            Hud.Label(new Rect(c.x - 60f, c.y + 5f, 120f, 18f), FormatDist(dist), Hud.CenterSmall);
+        }
 
         private static string FormatSpeed(float mps) =>
             mps >= 1000f ? $"{mps / 1000f:F2} km/s" : $"{mps:F0} m/s";
