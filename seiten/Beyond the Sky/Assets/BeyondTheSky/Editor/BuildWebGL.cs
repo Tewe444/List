@@ -22,6 +22,10 @@ namespace BeyondTheSky.EditorTools
             PlayerSettings.WebGL.decompressionFallback = true;
             PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.None;
+            // BTS_SYMBOLS=1: Funktionsnamen extra ausgeben (Fehlersuche bei Abstürzen im Browser)
+            PlayerSettings.WebGL.debugSymbolMode = System.Environment.GetEnvironmentVariable("BTS_SYMBOLS") == "1" ? WebGLDebugSymbolMode.External : WebGLDebugSymbolMode.Off;
+            // Vollständig erzeugter Code statt geteilter Generics: die geteilten Aufrufe liefen im Browser in eine Endlosschleife (Stack-Überlauf)
+            PlayerSettings.SetIl2CppCodeGeneration(UnityEditor.Build.NamedBuildTarget.WebGL, UnityEditor.Build.Il2CppCodeGeneration.OptimizeSpeed);
             PlayerSettings.WebGL.template = "PROJECT:BeyondTheSky"; // eigene Seite: Vollbild, dunkel, eigener Ladebalken
 
             if (Directory.Exists(OutDir)) Directory.Delete(OutDir, true);

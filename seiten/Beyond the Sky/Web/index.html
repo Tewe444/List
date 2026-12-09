@@ -76,6 +76,7 @@
       productVersion: "1.0",
       showBanner: showError,
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+      autoSyncPersistentDataPath: true, // Spielstände im Browser dauerhaft speichern (IndexedDB)
     };
 
     const script = document.createElement("script");
