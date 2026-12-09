@@ -23,7 +23,7 @@
     </script>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <!-- Web App Config -->
-    <title>Skydrop | Dateien teilen im WLAN</title>
+    <title>Skydrop | Dateien teilen in deiner Stadt oder per QR</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#000000">
     <meta name="color-scheme" content="dark">
@@ -32,7 +32,7 @@
     <meta name="apple-mobile-web-app-title" content="Skydrop">
     <meta name="application-name" content="Skydrop">
     <!-- Descriptions -->
-    <meta name="description" content="Teile Bilder, Videos, PDFs und Links direkt mit Geräten in deiner Nähe. Peer-to-Peer, ohne Anmeldung.">
+    <meta name="description" content="Teile Dateien in deiner Stadt oder weltweit mit einem privaten QR-Code.">
     <meta name="keywords" content="File, Transfer, Share, Peer2Peer, Skydrop">
     <meta property="og:title" content="Skydrop">
     <meta property="og:type" content="website">
@@ -55,7 +55,45 @@
 </head>
 
 <body translate="no" class="dark-theme">
+    <x-dialog id="city-consent-dialog">
+        <x-background class="full center">
+            <x-paper shadow="2">
+                <div class="row center p-2">
+                    <h2 class="dialog-title" data-i18n-key="dialogs.city-consent-title" data-i18n-attrs="text"></h2>
+                </div>
+                <p class="p-2 text-center" data-i18n-key="dialogs.city-consent-message" data-i18n-attrs="text"></p>
+                <div class="center row-reverse btn-row wrap">
+                    <button class="btn btn-rounded btn-grey" id="city-consent-allow" type="button" data-i18n-key="dialogs.city-consent-allow" data-i18n-attrs="text"></button>
+                    <button class="btn btn-rounded btn-grey" id="city-consent-qr-only" type="button" data-i18n-key="dialogs.city-consent-qr-only" data-i18n-attrs="text"></button>
+                </div>
+            </x-paper>
+        </x-background>
+    </x-dialog>
+    <x-dialog id="global-request-dialog">
+        <x-background class="full center">
+            <x-paper shadow="2">
+                <div class="row center p-2">
+                    <h2 class="dialog-title"></h2>
+                </div>
+                <p class="request-message p-2 text-center"></p>
+                <div class="center row-reverse btn-row wrap">
+                    <button class="btn btn-rounded btn-grey" id="global-request-accept" type="button" data-i18n-key="dialogs.accept" data-i18n-attrs="text"></button>
+                    <button class="btn btn-rounded btn-grey" id="global-request-decline" type="button" data-i18n-key="dialogs.decline" data-i18n-attrs="text"></button>
+                </div>
+            </x-paper>
+        </x-background>
+    </x-dialog>
     <header class="row-reverse wrap opacity-0">
+        <div id="pair-device" class="icon-button" data-i18n-key="header.pair-device" data-i18n-attrs="title" role="button" tabindex="0">
+            <svg class="icon">
+                <use xlink:href="#pair-device-icon"></use>
+            </svg>
+        </div>
+        <div id="edit-paired-devices" class="icon-button" data-i18n-key="header.edit-paired-devices" data-i18n-attrs="title" hidden role="button" tabindex="0">
+            <svg class="icon">
+                <use xlink:href="#edit-pair-devices-icon"></use>
+            </svg>
+        </div>
         <div id="notification" class="icon-button" data-i18n-key="header.notification" data-i18n-attrs="title" hidden>
             <svg class="icon">
                 <use xlink:href="#notifications"></use>
@@ -70,11 +108,6 @@
     <!-- Center -->
     <!-- Skydrop: not shown, kept for the scripts that reference them -->
     <div hidden>
-        <div id="language-selector" class="icon-button" data-i18n-key="header.language-selector" data-i18n-attrs="title">
-            <svg class="icon">
-                <use xlink:href="#icon-language-selector"></use>
-            </svg>
-        </div>
         <div id="install" class="icon-button" data-i18n-key="header.install" data-i18n-attrs="title" hidden>
             <svg class="icon">
                 <use xlink:href="#homescreen"></use>
@@ -148,302 +181,24 @@
             </div>
         </div>
     </footer>
-    <!-- Language Select Dialog -->
-    <x-dialog id="language-select-dialog">
-        <x-background class="full center">
+    <!-- Pair Device Dialog -->
+    <x-dialog id="pair-device-dialog">
+        <x-background class="full center text-center">
             <x-paper shadow="2">
                 <div class="row center p-2">
-                    <h2 class="dialog-title" data-i18n-key="dialogs.language-selector-title" data-i18n-attrs="text"></h2>
+                    <h2 class="dialog-title" data-i18n-key="dialogs.global-pair-title" data-i18n-attrs="text"></h2>
                 </div>
-                <!-- Language buttons sorted by language code -->
-                <div class="language-buttons p2">
-                    <button class="btn fw wrap">
-                        <span data-i18n-key="dialogs.system-language" data-i18n-attrs="text"></span>
-                    </button>
-                    <button class="btn fw wrap" value="ar">
-                        <span lang="ar" dir="rtl">العربية</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Arabic)</span>
-                    </button>
-                    <button class="btn fw wrap" value="az">
-                        <span lang="az">Azərbaycan dili</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Azerbaijani)</span>
-                    </button>
-                    <button class="btn fw wrap" value="be">
-                        <span lang="be">беларуская</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Belarusian)</span>
-                    </button>
-                    <button class="btn fw wrap" value="bn">
-                        <span lang="bn">বাংলা</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Bengali)</span>
-                    </button>
-                    <button class="btn fw wrap" value="bg">
-                        <span lang="bg">български</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Bulgarian)</span>
-                    </button>
-                    <button class="btn fw wrap" value="ca">
-                        <span lang="ca">Català</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Catalan)</span>
-                    </button>
-                    <button class="btn fw wrap" value="cs">
-                        <span lang="cs">Čeština</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Czech)</span>
-                    </button>
-                    <button class="btn fw wrap" value="da">
-                        <span lang="da">Dansk</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Danish)</span>
-                    </button>
-                    <button class="btn fw wrap" value="de">
-                        <span lang="de">Deutsch</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(German)</span>
-                    </button>
-                    <button class="btn fw wrap" value="el">
-                        <span lang="el">Ελληνικά</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Greek)</span>
-                    </button>
-                    <button class="btn fw wrap" value="en">
-                        <span lang="en">English</span>
-                    </button>
-                    <button class="btn fw wrap" value="es">
-                        <span lang="es">Español</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Spanish)</span>
-                    </button>
-                    <button class="btn fw wrap" value="et">
-                        <span lang="et">Eesti</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Estonian)</span>
-                    </button>
-                    <button class="btn fw wrap" value="eu">
-                        <span lang="eu">Euskara</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Basque)</span>
-                    </button>
-                    <button class="btn fw wrap" value="fa">
-                        <span lang="fa" dir="rtl">فارسی</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Persian)</span>
-                    </button>
-                    <button class="btn fw wrap" value="fi">
-                        <span lang="fi">Suomi</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Finnish)</span>
-                    </button>
-                    <button class="btn fw wrap" value="fr">
-                        <span lang="fr">Français</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(French)</span>
-                    </button>
-                    <button class="btn fw wrap" value="he">
-                        <span lang="he" dir="rtl">עִבְרִית</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Hebrew)</span>
-                    </button>
-                    <button class="btn fw wrap" value="hu">
-                        <span lang="hu">Magyar</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Hungarian)</span>
-                    </button>
-                    <button class="btn fw wrap" value="id">
-                        <span lang="id">Bahasa Indonesia</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Indonesian)</span>
-                    </button>
-                    <button class="btn fw wrap" value="it">
-                        <span lang="it">Italiano</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Italian)</span>
-                    </button>
-                    <button class="btn fw wrap" value="ja">
-                        <span lang="ja">日本語</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Japanese)</span>
-                    </button>
-                    <button class="btn fw wrap" value="kn">
-                        <span lang="kn">ಕನ್ನಡ</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Kannada)</span>
-                    </button>
-                    <button class="btn fw wrap" value="ko">
-                        <span lang="ko">한국어</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Korean)</span>
-                    </button>
-                    <button class="btn fw wrap" value="ml">
-                        <span lang="ml">മലയാളം</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Malayalam)</span>
-                    </button>
-                    <button class="btn fw wrap" value="nb">
-                        <span lang="nb">Bokmål</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Norwegian Bokmål)</span>
-                    </button>
-                    <button class="btn fw wrap" value="nl">
-                        <span lang="nl">Nederlands</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Dutch)</span>
-                    </button>
-                    <button class="btn fw wrap" value="nn">
-                        <span lang="nn">Norsk</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Norwegian Nynorsk)</span>
-                    </button>
-                    <button class="btn fw wrap" value="pl">
-                        <span lang="pl">Polski</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Polish)</span>
-                    </button>
-                    <button class="btn fw wrap" value="pt">
-                        <span lang="pt">Português</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Portuguese)</span>
-                    </button>
-                    <button class="btn fw wrap" value="pt-BR">
-                        <span lang="pt-BR">Português do Brasil</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Brazilian Portuguese)</span>
-                    </button>
-                    <button class="btn fw wrap" value="ro">
-                        <span lang="ro">Română</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Romanian)</span>
-                    </button>
-                    <button class="btn fw wrap" value="ru">
-                        <span lang="ru">Русский язык</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Russian)</span>
-                    </button>
-                    <button class="btn fw wrap" value="sk">
-                        <span lang="sk">Slovenčina</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Slovak)</span>
-                    </button>
-                    <button class="btn fw wrap" value="sl">
-                        <span lang="sl">Slovenščina</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Slovenian)</span>
-                    </button>
-                    <button class="btn fw wrap" value="sr">
-                        <span lang="sr">Српски</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Serbian)</span>
-                    </button>
-                    <button class="btn fw wrap" value="sw">
-                        <span lang="sw">Svenska</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Swedish)</span>
-                    </button>
-                    <button class="btn fw wrap" value="ta">
-                        <span lang="ta">தமிழ்</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Tamil)</span>
-                    </button>
-                    <button class="btn fw wrap" value="te">
-                        <span lang="te">తెలుగు</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Telugu)</span>
-                    </button>
-                    <button class="btn fw wrap" value="th">
-                        <span lang="th">ภาษาไทย</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Thai)</span>
-                    </button>
-                    <button class="btn fw wrap" value="tr">
-                        <span lang="tr">Türkçe</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Turkish)</span>
-                    </button>
-                    <button class="btn fw wrap" value="uk">
-                        <span lang="uk">Українська</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Ukrainian)</span>
-                    </button>
-                    <button class="btn fw wrap" value="uz">
-                        <span lang="uz">Özbekça</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Uzbek)</span>
-                    </button>
-                    <button class="btn fw wrap" value="vi">
-                        <span lang="vi">Tiếng Việt</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Vietnamese)</span>
-                    </button>
-                    <button class="btn fw wrap" value="zh-CN">
-                        <span lang="zh-CN">简体中文</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Simplified Chinese)</span>
-                    </button>
-                    <button class="btn fw wrap" value="zh-HK">
-                        <span lang="zh-HK">粵語中文</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Cantonese Chinese)</span>
-                    </button>
-                    <button class="btn fw wrap" value="zh-TW">
-                        <span lang="zh-TW">繁體中文</span>
-                        <span>&nbsp;&nbsp;-&nbsp;&nbsp;</span>
-                        <span>(Traditional Chinese)</span>
-                    </button>
+                <div class="row center p-2">
+                    <div class="column">
+                        <div class="center key-qr-code pointer" data-i18n-key="dialogs.global-pair-qr" data-i18n-attrs="title"></div>
+                        <p class="global-pair-status font-subheading text-center" data-i18n-key="dialogs.global-pair-instructions" data-i18n-attrs="text"></p>
+                    </div>
                 </div>
                 <div class="center row-reverse btn-row wrap">
                     <button class="btn btn-rounded btn-grey" type="button" data-i18n-key="dialogs.close" data-i18n-attrs="text" close></button>
                 </div>
             </x-paper>
         </x-background>
-    </x-dialog>
-    <!-- Pair Device Dialog -->
-    <x-dialog id="pair-device-dialog">
-        <form action="#">
-            <x-background class="full center text-center">
-                <x-paper shadow="2">
-                    <div class="row center p-2">
-                        <h2 class="dialog-title" data-i18n-key="dialogs.pair-devices-title" data-i18n-attrs="text"></h2>
-                    </div>
-                    <div class="row center p-2">
-                        <div class="column">
-                            <div class="center key-qr-code pointer" data-i18n-key="dialogs.pair-devices-qr-code" data-i18n-attrs="title"></div>
-                            <h1 class="center key" dir="ltr">000 000</h1>
-                            <p class="center text-center key-instructions">
-                                <span class="font-subheading" data-i18n-key="dialogs.input-key-on-this-device" data-i18n-attrs="text"></span>
-                                <span class="font-subheading" data-i18n-key="dialogs.scan-qr-code" data-i18n-attrs="text"></span>
-                            </p>
-                        </div>
-                    </div>
-                    <div class="hr-note">
-                        <hr>
-                        <div>
-                            <span data-i18n-key="dialogs.hr-or" data-i18n-attrs="text"></span>
-                        </div>
-                    </div>
-                    <div class="row center p-2">
-                        <div class="column fw">
-                            <div class="input-key-container six-chars" dir="ltr">
-                                <input type="tel" class="textarea center" aria-label="pair-key-char-1" maxlength="1" autocorrect="off" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus contenteditable placeholder disabled>
-                                <input type="tel" class="textarea center" aria-label="pair-key-char-2" maxlength="1" autocorrect="off" autocomplete="off" autocapitalize="none" spellcheck="false" contenteditable placeholder disabled>
-                                <input type="tel" class="textarea center" aria-label="pair-key-char-3" maxlength="1" autocorrect="off" autocomplete="off" autocapitalize="none" spellcheck="false" contenteditable placeholder disabled>
-                                <input type="tel" class="textarea center" aria-label="pair-key-char-4" maxlength="1" autocorrect="off" autocomplete="off" autocapitalize="none" spellcheck="false" contenteditable placeholder disabled>
-                                <input type="tel" class="textarea center" aria-label="pair-key-char-5" maxlength="1" autocorrect="off" autocomplete="off" autocapitalize="none" spellcheck="false" contenteditable placeholder disabled>
-                                <input type="tel" class="textarea center" aria-label="pair-key-char-6" maxlength="1" autocorrect="off" autocomplete="off" autocapitalize="none" spellcheck="false" contenteditable placeholder disabled>
-                            </div>
-                            <p class="font-subheading center text-center" data-i18n-key="dialogs.enter-key-from-another-device" data-i18n-attrs="text"></p>
-                        </div>
-                    </div>
-                    <div class="btn-row row-reverse wrap">
-                        <button class="btn btn-rounded btn-grey" type="submit" data-i18n-key="dialogs.pair" data-i18n-attrs="text" disabled></button>
-                        <button class="btn btn-rounded btn-grey" type="button" data-i18n-key="dialogs.cancel" data-i18n-attrs="text" close></button>
-                    </div>
-                </x-paper>
-            </x-background>
-        </form>
     </x-dialog>
     <!-- Edit Paired Devices Dialog -->
     <x-dialog id="edit-paired-devices-dialog">
@@ -682,7 +437,6 @@
             </x-paper>
         </x-background>
     </x-dialog>
-    <!-- Skydrop: Playground (floating skins) -->
     <div id="sky-layer"></div>
     <!-- Toast -->
     <div class="toast-container full center">
@@ -731,16 +485,6 @@
                 <use xlink:href="#info-outline"></use>
             </svg>
         </a>
-    <div id="pair-device" class="icon-button" data-i18n-key="header.pair-device" data-i18n-attrs="title">
-            <svg class="icon">
-                <use xlink:href="#pair-device-icon"></use>
-            </svg>
-        </div>
-    <div id="edit-paired-devices" class="icon-button" data-i18n-key="header.edit-paired-devices" data-i18n-attrs="title" hidden>
-            <svg class="icon">
-                <use xlink:href="#edit-pair-devices-icon"></use>
-            </svg>
-        </div>
     <div id="join-public-room" class="icon-button" data-i18n-key="header.join-public-room" data-i18n-attrs="title">
             <svg class="icon">
                 <use xlink:href="#public-room-icon"></use>
@@ -777,11 +521,11 @@
         <symbol id="act-home" viewBox="0 0 24 24">
             <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"></path>
         </symbol>
-        <symbol id="skydrop-logo" viewBox="0 0 24 24">
-            <path fill-rule="evenodd" d="M12 1.8c.35 0 .68.17.89.45C15.6 5.9 19.5 10.9 19.5 14.6A7.5 7.5 0 0 1 4.5 14.6c0-3.7 3.9-8.7 6.61-12.35.21-.28.54-.45.89-.45zM11 9.5v5.1l-1.9-1.9-1.4 1.4L12 18.4l4.3-4.3-1.4-1.4-1.9 1.9V9.5h-2z"></path>
-        </symbol>
         <symbol id="skin-icon" viewBox="0 0 24 24">
             <path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"></path>
+        </symbol>
+        <symbol id="skydrop-logo" viewBox="0 0 24 24">
+            <path fill-rule="evenodd" d="M12 1.8c.35 0 .68.17.89.45C15.6 5.9 19.5 10.9 19.5 14.6A7.5 7.5 0 0 1 4.5 14.6c0-3.7 3.9-8.7 6.61-12.35.21-.28.54-.45.89-.45zM11 9.5v5.1l-1.9-1.9-1.4 1.4L12 18.4l4.3-4.3-1.4-1.4-1.9 1.9V9.5h-2z"></path>
         </symbol>
         <symbol id="wifi-tethering" viewBox="0 0 24 24">
             <path d="M12 11c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 2c0-3.31-2.69-6-6-6s-6 2.69-6 6c0 2.22 1.21 4.15 3 5.19l1-1.74c-1.19-.7-2-1.97-2-3.45 0-2.21 1.79-4 4-4s4 1.79 4 4c0 1.48-.81 2.75-2 3.45l1 1.74c1.79-1.04 3-2.97 3-5.19zM12 3C6.48 3 2 7.48 2 13c0 3.7 2.01 6.92 4.99 8.65l1-1.73C5.61 18.53 4 15.96 4 13c0-4.42 3.58-8 8-8s8 3.58 8 8c0 2.96-1.61 5.53-4 6.92l1 1.73c2.99-1.73 5-4.95 5-8.65 0-5.52-4.48-10-10-10z"></path>

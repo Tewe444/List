@@ -60,7 +60,6 @@ class Skydrop {
         await this.loadDeferredAssets();
         // keep the Skydrop theme last in the cascade (after the deferred styles)
         document.head.appendChild($('skydrop-theme'));
-        // Skydrop skins extend classes from ui.js -> load afterwards
         await this.loadAndApplyScript("scripts/skins.js");
         // Skydrop: devices connect through PeerJS instead of an own server
         await this.loadAndApplyScript("scripts/libs/peerjs.min.js");
@@ -71,9 +70,11 @@ class Skydrop {
         await this.hydrate();
         console.log("UI hydrated.");
 
-        // Evaluate url params as soon as ws is connected
-        console.log("Evaluate URL params as soon as websocket connection is established.");
+        // Evaluate invitations after the PeerJS connection is ready.
+        console.log("Evaluate URL params after the PeerJS connection is established.");
         Events.on('ws-connected', _ => this.evaluateUrlParams(), {once: true});
+        const cityName = await this.locationConsentDialog.chooseCity();
+        await this.server.start(cityName);
     }
 
     registerServiceWorker() {
@@ -113,8 +114,9 @@ class Skydrop {
             this.$headerNotificationBtn.removeAttribute('hidden');
         }
 
-        let roomSecrets = await PersistentStorage.getAllRoomSecrets();
-        if (roomSecrets.length > 0) {
+        const roomSecrets = await PersistentStorage.getAllRoomSecrets();
+        const globalContacts = await PersistentStorage.getGlobalContacts();
+        if (roomSecrets.length + globalContacts.length > 0) {
             this.$headerEditPairedDevicesBtn.removeAttribute('hidden');
             this.$footerPairedDevicesBadge.removeAttribute('hidden');
         }
@@ -182,7 +184,8 @@ class Skydrop {
     async hydrate() {
         this.aboutUI = new AboutUI();
         this.peersUI = new PeersUI();
-        this.languageSelectDialog = new LanguageSelectDialog();
+        this.locationConsentDialog = new LocationConsentDialog();
+        this.globalRequestDialog = new GlobalRequestDialog();
         this.receiveFileDialog = new ReceiveFileDialog();
         this.receiveRequestDialog = new ReceiveRequestDialog();
         this.sendTextDialog = new SendTextDialog();
@@ -208,11 +211,15 @@ class Skydrop {
         // get url params
         const urlParams = new URLSearchParams(window.location.search);
         const hash = window.location.hash.substring(1);
+        const hashParams = new URLSearchParams(hash);
 
         // evaluate url params
-        if (urlParams.has('pair_key')) {
-            const pairKey = urlParams.get('pair_key');
-            this.pairDeviceDialog._pairDeviceJoin(pairKey);
+        if (hashParams.has('global_peer') && hashParams.has('pair_uuid') && hashParams.has('request_uuid')) {
+            Events.fire('global-pair-join', {
+                peerId: hashParams.get('global_peer'),
+                pairId: hashParams.get('pair_uuid'),
+                requestUuid: hashParams.get('request_uuid')
+            });
         }
         else if (urlParams.has('room_id')) {
             const roomId = urlParams.get('room_id');

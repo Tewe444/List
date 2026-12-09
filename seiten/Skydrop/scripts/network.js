@@ -20,7 +20,6 @@ class ServerConnection {
         Events.on('join-public-room', e => this._onJoinPublicRoom(e.detail.roomId, e.detail.createIfInvalid));
         Events.on('leave-public-room', _ => this._onLeavePublicRoom());
 
-        // Skydrop skins: outgoing skin messages
         Events.on('skin-send', e => this.send(e.detail));
 
         Events.on('offline', _ => clearTimeout(this._reconnectTimer));

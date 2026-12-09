@@ -4,25 +4,15 @@ class Localization {
 
         Localization.defaultLocale = "en";
         // Add the language codes of any languages that have been translated by at least 80%
-        Localization.supportedLocales = [
-            "ar", "az", "be", "bg", "bn", "ca", "cs", "da", "de", "el",
-            "en", "es", "et", "eu", "fa", "fi", "fr", "he", "hu", "id",
-            "it", "ja", "kn", "ko", "ml", "nb", "nl", "nn", "pl", "pt",
-            "pt-BR", "ro", "ru", "sk", "sl", "sr", "sv", "ta", "te", "th",
-            "tr", "uk", "uz", "vi", "zh-CN", "zh-HK", "zh-TW"
-        ];
-        Localization.supportedLocalesRtl = ["ar", "he", "fa"];
+        Localization.supportedLocales = ["de", "en"];
+        Localization.supportedLocalesRtl = [];
 
         Localization.translations = {};
         Localization.translationsDefaultLocale = {};
 
         Localization.systemLocale = Localization.getSupportedOrDefaultLocales(navigator.languages);
-
-        let storedLanguageCode = localStorage.getItem('language_code');
-
-        Localization.initialLocale = storedLanguageCode && Localization.localeIsSupported(storedLanguageCode)
-            ? storedLanguageCode
-            : Localization.systemLocale;
+        localStorage.removeItem('language_code');
+        Localization.initialLocale = Localization.systemLocale;
     }
 
     static localeIsSupported(locale) {
@@ -100,10 +90,6 @@ class Localization {
 
     static getLocale() {
         return Localization.locale;
-    }
-
-    static isSystemLocale() {
-        return !localStorage.getItem('language_code');
     }
 
     static async fetchTranslationsFor(newLocale) {

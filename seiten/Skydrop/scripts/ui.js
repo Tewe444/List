@@ -746,7 +746,7 @@ class Dialog {
             document.activeElement.blur();
             window.blur();
         }
-        document.title = 'Skydrop | Dateien teilen im WLAN';
+        document.title = 'Skydrop | Dateien teilen in deiner Stadt oder per QR';
         changeFavicon("images/favicon-96x96.png");
         this.correspondingPeerId = undefined;
     }
@@ -768,59 +768,111 @@ class Dialog {
     }
 }
 
-class LanguageSelectDialog extends Dialog {
-
+class LocationConsentDialog extends Dialog {
     constructor() {
-        super('language-select-dialog');
-
-        this.$languageSelectBtn = $('language-selector');
-        this.$languageSelectBtn.addEventListener('click', _ => this.show());
-
-        this.$languageButtons = this.$el.querySelectorAll(".language-buttons .btn");
-        this.$languageButtons.forEach($btn => {
-            $btn.addEventListener("click", e => this.selectLanguage(e));
-        })
-        Events.on('keydown', e => this._onKeyDown(e));
+        super('city-consent-dialog');
+        this.$allowCityBtn = $('city-consent-allow');
+        this.$qrOnlyBtn = $('city-consent-qr-only');
+        this.$allowCityBtn.addEventListener('click', _ => this._chooseCity());
+        this.$qrOnlyBtn.addEventListener('click', _ => this._finish(null));
     }
 
-    _onKeyDown(e) {
-        if (!this.isShown()) return;
+    chooseCity() {
+        this.show();
+        return new Promise(resolve => {
+            this._resolveChoice = resolve;
+        });
+    }
 
-        if (e.code === "Escape") {
-            this.hide();
+    async _chooseCity() {
+        this.$allowCityBtn.disabled = true;
+        try {
+            if (!navigator.geolocation) throw new Error('Geolocation is not supported');
+            const position = await new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, {
+                    enableHighAccuracy: false,
+                    maximumAge: 300000,
+                    timeout: 15000
+                });
+            });
+            const url = new URL('https://api.bigdatacloud.net/data/reverse-geocode-client');
+            url.searchParams.set('latitude', position.coords.latitude);
+            url.searchParams.set('longitude', position.coords.longitude);
+            url.searchParams.set('localityLanguage', 'en');
+            const response = await fetch(url.href, {cache: 'no-store'});
+            if (!response.ok) throw new Error(`Geocoding failed with status ${response.status}`);
+            const place = await response.json();
+            const city = place.city || place.locality;
+            if (!city) throw new Error('No city was returned for this location');
+            this._finish(`${city},${place.countryCode || ''}`);
+        } catch (error) {
+            console.warn('Skydrop: city discovery is unavailable', error);
+            Events.fire('notify-user', Localization.getTranslation("notifications.city-unavailable"));
+            this._finish(null);
+        } finally {
+            this.$allowCityBtn.disabled = false;
         }
     }
 
-    show() {
-        let locale = Localization.getLocale();
-        this.currentLanguageBtn = Localization.isSystemLocale()
-            ? this.$languageButtons[0]
-            : this.$el.querySelector(`.btn[value="${locale}"]`);
+    _finish(cityName) {
+        if (!this._resolveChoice) return;
+        const resolve = this._resolveChoice;
+        this._resolveChoice = null;
+        this.hide();
+        resolve(cityName);
+    }
+}
 
-        this.currentLanguageBtn.classList.add("current");
+class GlobalRequestDialog extends Dialog {
+    constructor() {
+        super('global-request-dialog');
+        this.$title = this.$el.querySelector('.dialog-title');
+        this.$message = this.$el.querySelector('.request-message');
+        this.$acceptBtn = $('global-request-accept');
+        this.$declineBtn = $('global-request-decline');
 
-        super.show();
+        this.$acceptBtn.addEventListener('click', _ => this._answer(true));
+        this.$declineBtn.addEventListener('click', _ => this._answer(false));
+        Events.on('global-pair-request', e => this._showPairRequest(e.detail));
+        Events.on('global-remove-request-received', e => this._showRemoveRequest(e.detail));
     }
 
-    hide() {
-        this.currentLanguageBtn.classList.remove("current");
-
-        super.hide();
+    _showPairRequest(request) {
+        this.request = {type: 'pair', ...request};
+        this.$title.textContent = Localization.getTranslation("dialogs.global-pair-request-title");
+        this.$message.textContent = Localization.getTranslation("dialogs.global-pair-request-message", null, {
+            name: request.displayName || request.deviceName || 'Unknown device'
+        });
+        this.show();
     }
 
-    selectLanguage(e) {
-        e.preventDefault()
-        let languageCode = e.target.value;
+    _showRemoveRequest(request) {
+        this.request = {type: 'remove', ...request};
+        this.$title.textContent = Localization.getTranslation("dialogs.global-remove-request-title");
+        this.$message.textContent = Localization.getTranslation("dialogs.global-remove-request-message", null, {
+            name: request.displayName || 'Unknown device'
+        });
+        this.show();
+    }
 
-        if (languageCode) {
-            localStorage.setItem('language_code', languageCode);
+    _answer(accepted) {
+        if (!this.request) return;
+        const request = this.request;
+        this.request = null;
+        this.hide();
+        if (request.type === 'pair') {
+            Events.fire('global-pair-response', {
+                connectionId: request.connectionId,
+                accepted
+            });
+        } else {
+            Events.fire('global-remove-response', {
+                peerId: request.peerId,
+                pairId: request.pairId,
+                requestUuid: request.requestUuid,
+                accepted
+            });
         }
-        else {
-            localStorage.removeItem('language_code');
-        }
-
-        Localization.setTranslation(languageCode)
-            .then(_ => this.hide());
     }
 }
 
@@ -1305,239 +1357,52 @@ class PairDeviceDialog extends Dialog {
     constructor() {
         super('pair-device-dialog');
         this.$pairDeviceHeaderBtn = $('pair-device');
-        this.$editPairedDevicesHeaderBtn = $('edit-paired-devices');
-        this.$footerInstructionsPairedDevices = $$('.discovery-wrapper .badge-room-secret');
-
-        this.$key = this.$el.querySelector('.key');
         this.$qrCode = this.$el.querySelector('.key-qr-code');
-        this.$form = this.$el.querySelector('form');
-        this.$closeBtn = this.$el.querySelector('[close]')
-        this.$pairSubmitBtn = this.$el.querySelector('button[type="submit"]');
-
-        this.inputKeyContainer = new InputKeyContainer(
-            this.$el.querySelector('.input-key-container'),
-            /\d/,
-            () => this.$pairSubmitBtn.removeAttribute('disabled'),
-            () => this.$pairSubmitBtn.setAttribute('disabled', true),
-            () => this._submit()
-        );
+        this.$status = this.$el.querySelector('.global-pair-status');
 
         this.$pairDeviceHeaderBtn.addEventListener('click', _ => this._pairDeviceInitiate());
-        this.$form.addEventListener('submit', e => this._onSubmit(e));
-        this.$closeBtn.addEventListener('click', _ => this._close());
-
-        Events.on('keydown', e => this._onKeyDown(e));
-        Events.on('ws-disconnected', _ => this.hide());
-        Events.on('pair-device-initiated', e => this._onPairDeviceInitiated(e.detail));
-        Events.on('pair-device-joined', e => this._onPairDeviceJoined(e.detail.peerId, e.detail.roomSecret));
-        Events.on('peers', e => this._onPeers(e.detail));
-        Events.on('peer-joined', e => this._onPeerJoined(e.detail));
-        Events.on('pair-device-join-key-invalid', _ => this._onPublicRoomJoinKeyInvalid());
-        Events.on('pair-device-canceled', e => this._onPairDeviceCanceled(e.detail));
-        Events.on('evaluate-number-room-secrets', _ => this._evaluateNumberRoomSecrets())
-        Events.on('secret-room-deleted', e => this._onSecretRoomDeleted(e.detail));
-        this.$el.addEventListener('paste', e => this._onPaste(e));
+        Events.on('global-invite-ready', e => this._onGlobalInviteReady(e.detail));
+        Events.on('global-contact-added', e => {
+            if (e.detail.isOwner && this.isShown()) this.hide();
+        });
         this.$qrCode.addEventListener('click', _ => this._copyPairUrl());
-
-        this.pairPeer = {};
-    }
-
-    _onKeyDown(e) {
-        if (!this.isShown()) return;
-
-        if (e.code === "Escape") {
-            // Timeout to prevent share mode from getting cancelled simultaneously
-            setTimeout(() => this._close(), 50);
-        }
-    }
-
-    _onPaste(e) {
-        e.preventDefault();
-        let pastedKey = e.clipboardData
-            .getData("Text")
-            .replace(/\D/g,'')
-            .substring(0, 6);
-        this.inputKeyContainer._onPaste(pastedKey);
     }
 
     _pairDeviceInitiate() {
-        Events.fire('pair-device-initiate');
+        Events.fire('global-pair-initiate');
     }
 
-    _onPairDeviceInitiated(msg) {
-        this.pairKey = msg.pairKey;
-        this.roomSecret = msg.roomSecret;
-        this._setKeyAndQRCode();
-        this.inputKeyContainer._enableChars();
-        this.show();
-    }
-
-    _setKeyAndQRCode() {
-        this.$key.innerText = `${this.pairKey.substring(0,3)} ${this.pairKey.substring(3,6)}`
-
-        // Display the QR code for the url
+    _onGlobalInviteReady(invite) {
+        this.invite = invite;
         const qr = new QRCode({
             content: this._getPairUrl(),
-            width: 130,
-            height: 130,
+            width: 180,
+            height: 180,
             padding: 1,
             background: 'white',
             color: 'rgb(18, 18, 18)',
-            ecl: "L",
+            ecl: 'L',
             join: true
         });
         this.$qrCode.innerHTML = qr.svg();
+        this.$status.textContent = Localization.getTranslation('dialogs.global-pair-instructions');
+        this.show();
     }
 
     _getPairUrl() {
-        let url = new URL(location.href);
-        url.searchParams.append('pair_key', this.pairKey)
+        const url = new URL(location.href);
+        url.hash = new URLSearchParams({
+            global_peer: this.invite.peerId,
+            pair_uuid: this.invite.pairId,
+            request_uuid: this.invite.requestUuid
+        }).toString();
         return url.href;
     }
 
     _copyPairUrl() {
         navigator.clipboard.writeText(this._getPairUrl())
-            .then(_ => {
-                Events.fire('notify-user', Localization.getTranslation("notifications.pair-url-copied-to-clipboard"));
-            })
-            .catch(_ => {
-                Events.fire('notify-user', Localization.getTranslation("notifications.copied-to-clipboard-error"));
-            })
-    }
-
-    _onSubmit(e) {
-        e.preventDefault();
-        this._submit();
-    }
-
-    _submit() {
-        let inputKey = this.inputKeyContainer._getInputKey();
-        this._pairDeviceJoin(inputKey);
-    }
-
-    _pairDeviceJoin(pairKey) {
-        if (/^\d{6}$/g.test(pairKey)) {
-            Events.fire('pair-device-join', pairKey);
-            this.inputKeyContainer.focusLastChar();
-        }
-    }
-
-    _onPairDeviceJoined(peerId, roomSecret) {
-        // abort if peer is another tab on the same browser and remove room-type from gui
-        if (BrowserTabsConnector.peerIsSameBrowser(peerId)) {
-            this._cleanUp();
-            this.hide();
-
-            Events.fire('room-secrets-deleted', [roomSecret]);
-
-            Events.fire('notify-user', Localization.getTranslation("notifications.pairing-tabs-error"));
-            return;
-        }
-
-        // save pairPeer and wait for it to connect to ensure both devices have gotten the roomSecret
-        this.pairPeer = {
-            "peerId": peerId,
-            "roomSecret": roomSecret
-        };
-    }
-
-    _onPeers(message) {
-        message.peers.forEach(messagePeer => {
-            this._evaluateJoinedPeer(messagePeer.id, message.roomType, message.roomId);
-        });
-    }
-
-    _onPeerJoined(message) {
-        this._evaluateJoinedPeer(message.peer.id, message.roomType, message.roomId);
-    }
-
-    _evaluateJoinedPeer(peerId, roomType, roomId) {
-        const noPairPeerSaved = !Object.keys(this.pairPeer);
-
-        if (!peerId || !roomType || !roomId || noPairPeerSaved) return;
-
-        const samePeerId = peerId === this.pairPeer.peerId;
-        const sameRoomSecret = roomId === this.pairPeer.roomSecret;
-        const typeIsSecret = roomType === "secret";
-
-        if (!samePeerId || !sameRoomSecret || !typeIsSecret) return;
-
-        this._onPairPeerJoined(peerId, roomId);
-        this.pairPeer = {};
-    }
-
-    _onPairPeerJoined(peerId, roomSecret) {
-        // if devices are paired that are already connected we must save the names at this point
-        const $peer = $(peerId);
-        let displayName, deviceName;
-        if ($peer) {
-            displayName = $peer.ui._peer.name.displayName;
-            deviceName = $peer.ui._peer.name.deviceName;
-        }
-
-        PersistentStorage
-            .addRoomSecret(roomSecret, displayName, deviceName)
-            .then(_ => {
-                Events.fire('notify-user', Localization.getTranslation("notifications.pairing-success"));
-                this._evaluateNumberRoomSecrets();
-            })
-            .finally(() => {
-                this._cleanUp();
-                this.hide();
-            })
-            .catch(_ => {
-                Events.fire('notify-user', Localization.getTranslation("notifications.pairing-not-persistent"));
-                PersistentStorage.logBrowserNotCapable();
-            });
-    }
-
-    _onPublicRoomJoinKeyInvalid() {
-        Events.fire('notify-user', Localization.getTranslation("notifications.pairing-key-invalid"));
-    }
-
-    _close() {
-        this._pairDeviceCancel();
-    }
-
-    _pairDeviceCancel() {
-        this.hide();
-        this._cleanUp();
-        Events.fire('pair-device-cancel');
-    }
-
-    _onPairDeviceCanceled(pairKey) {
-        Events.fire('notify-user', Localization.getTranslation("notifications.pairing-key-invalidated", null, {key: pairKey}));
-    }
-
-    _cleanUp() {
-        this.roomSecret = null;
-        this.pairKey = null;
-        this.inputKeyContainer._cleanUp();
-        this.pairPeer = {};
-    }
-
-    _onSecretRoomDeleted(roomSecret) {
-        PersistentStorage
-            .deleteRoomSecret(roomSecret)
-            .then(_ => {
-                this._evaluateNumberRoomSecrets();
-            });
-    }
-
-    _evaluateNumberRoomSecrets() {
-        PersistentStorage
-            .getAllRoomSecrets()
-            .then(roomSecrets => {
-                if (roomSecrets.length > 0) {
-                    this.$editPairedDevicesHeaderBtn.removeAttribute('hidden');
-                    this.$footerInstructionsPairedDevices.removeAttribute('hidden');
-                }
-                else {
-                    this.$editPairedDevicesHeaderBtn.setAttribute('hidden', true);
-                    this.$footerInstructionsPairedDevices.setAttribute('hidden', true);
-                }
-                Events.fire('evaluate-footer-badges');
-            });
+            .then(_ => Events.fire('notify-user', Localization.getTranslation('notifications.pair-url-copied-to-clipboard')))
+            .catch(_ => Events.fire('notify-user', Localization.getTranslation('notifications.copied-to-clipboard-error')));
     }
 }
 
@@ -1546,11 +1411,20 @@ class EditPairedDevicesDialog extends Dialog {
         super('edit-paired-devices-dialog');
         this.$pairedDevicesWrapper = this.$el.querySelector('.paired-devices-wrapper');
         this.$footerBadgePairedDevices = $$('.discovery-wrapper .badge-room-secret');
+        this.$editPairedDevicesHeaderBtn = $('edit-paired-devices');
 
         $('edit-paired-devices').addEventListener('click', _ => this._onEditPairedDevices());
         this.$footerBadgePairedDevices.addEventListener('click', _ => this._onEditPairedDevices());
 
         Events.on('peer-display-name-changed', e => this._onPeerDisplayNameChanged(e));
+        Events.on('global-contact-added', _ => this._evaluateNumberRoomSecrets());
+        Events.on('global-contact-removed', e => {
+            const pairId = e.detail;
+            const row = Array.from(this.$pairedDevicesWrapper.children)
+                .find(element => element.dataset.pairId === pairId);
+            if (row) row.remove();
+            this._evaluateNumberRoomSecrets();
+        });
         Events.on('keydown', e => this._onKeyDown(e));
     }
 
@@ -1563,10 +1437,12 @@ class EditPairedDevicesDialog extends Dialog {
     }
 
     async _initDOM() {
+        this.$pairedDevicesWrapper.innerHTML = "";
         const pairedDeviceRemovedString = Localization.getTranslation("dialogs.paired-device-removed");
         const unpairString = Localization.getTranslation("dialogs.unpair").toUpperCase();
         const autoAcceptString = Localization.getTranslation("dialogs.auto-accept").toLowerCase();
         const roomSecretsEntries = await PersistentStorage.getAllRoomSecretEntries();
+        const globalContacts = await PersistentStorage.getGlobalContacts();
 
         roomSecretsEntries
             .forEach(roomSecretsEntry => {
@@ -1625,6 +1501,41 @@ class EditPairedDevicesDialog extends Dialog {
 
                 this.$pairedDevicesWrapper.appendChild($pairedDevice)
             })
+
+        globalContacts.forEach(contact => {
+            const $pairedDevice = document.createElement('div');
+            $pairedDevice.classList.add("paired-device");
+            $pairedDevice.dataset.pairId = contact.pairId;
+            const $displayName = document.createElement('div');
+            $displayName.classList.add("display-name", "fw");
+            $displayName.textContent = contact.displayName || contact.deviceName || contact.remotePeerId;
+            const $deviceName = document.createElement('div');
+            $deviceName.classList.add("device-name", "fw");
+            $deviceName.textContent = contact.deviceName || "";
+            $pairedDevice.append($displayName, $deviceName);
+
+            if (contact.isOwner) {
+                const $buttonWrapper = document.createElement('div');
+                $buttonWrapper.className = "button-wrapper row fw center wrap";
+                const $removeButton = document.createElement('button');
+                $removeButton.className = "btn grow";
+                $removeButton.type = "button";
+                $removeButton.textContent = Localization.getTranslation("dialogs.request-unpair");
+                $removeButton.addEventListener('click', _ => {
+                    Events.fire('global-remove-request', contact.pairId);
+                });
+                $buttonWrapper.appendChild($removeButton);
+                $pairedDevice.appendChild($buttonWrapper);
+            }
+            else {
+                const $status = document.createElement('div');
+                $status.className = "font-body2";
+                $status.textContent = Localization.getTranslation("dialogs.remove-by-owner");
+                $pairedDevice.appendChild($status);
+            }
+
+            this.$pairedDevicesWrapper.appendChild($pairedDevice);
+        });
     }
 
     hide() {
@@ -1672,6 +1583,21 @@ class EditPairedDevicesDialog extends Dialog {
             .then(roomSecretEntry => {
                 console.log(`Successfully updated DisplayName and DeviceName for roomSecretEntry ${roomSecretEntry.key}`);
             })
+    }
+
+    async _evaluateNumberRoomSecrets() {
+        const [roomSecrets, globalContacts] = await Promise.all([
+            PersistentStorage.getAllRoomSecrets(),
+            PersistentStorage.getGlobalContacts()
+        ]);
+        if (roomSecrets.length + globalContacts.length > 0) {
+            this.$editPairedDevicesHeaderBtn.removeAttribute('hidden');
+            this.$footerBadgePairedDevices.removeAttribute('hidden');
+        } else {
+            this.$editPairedDevicesHeaderBtn.setAttribute('hidden', true);
+            this.$footerBadgePairedDevices.setAttribute('hidden', true);
+        }
+        Events.fire('evaluate-footer-badges');
     }
 }
 

@@ -1,7 +1,7 @@
 {
     "name": "Skydrop",
     "short_name": "Skydrop",
-    "description": "Dateien, Texte und gute Laune mit Geräten im selben WLAN teilen.",
+    "description": "Dateien, Texte und gute Laune in deiner Stadt oder weltweit per QR-Code teilen.",
     "icons": [
         {
             "src": "images/android-chrome-192x192.png",

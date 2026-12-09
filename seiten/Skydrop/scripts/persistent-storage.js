@@ -4,7 +4,7 @@ class PersistentStorage {
             PersistentStorage.logBrowserNotCapable();
             return;
         }
-        const DBOpenRequest = window.indexedDB.open('skydrop_store', 5);
+        const DBOpenRequest = window.indexedDB.open('skydrop_store', 6);
         DBOpenRequest.onerror = e => {
             PersistentStorage.logBrowserNotCapable();
             console.log('Error initializing database: ');
@@ -13,7 +13,7 @@ class PersistentStorage {
         DBOpenRequest.onsuccess = _ => {
             console.log('Database initialised.');
         };
-        DBOpenRequest.onupgradeneeded = async e => {
+        DBOpenRequest.onupgradeneeded = e => {
             const db = e.target.result;
             const txn = e.target.transaction;
 
@@ -42,13 +42,19 @@ class PersistentStorage {
                 roomSecretsObjectStore4.createIndex('display_name', 'display_name');
                 roomSecretsObjectStore4.createIndex('auto_accept', 'auto_accept');
             }
+            if (e.oldVersion <= 5) {
+                db.createObjectStore('global_contacts', {keyPath: 'pairId'});
+            }
             if (e.oldVersion <= 4) {
                 // migrate to v5
-                const editedDisplayNameOld = await PersistentStorage.get('editedDisplayName');
-                if (editedDisplayNameOld) {
-                    await PersistentStorage.set('edited_display_name', editedDisplayNameOld);
-                    await PersistentStorage.delete('editedDisplayName');
-                }
+                const keyvalObjectStore = txn.objectStore('keyval');
+                const displayNameRequest = keyvalObjectStore.get('editedDisplayName');
+                displayNameRequest.onsuccess = _ => {
+                    if (displayNameRequest.result) {
+                        keyvalObjectStore.put(displayNameRequest.result, 'edited_display_name');
+                        keyvalObjectStore.delete('editedDisplayName');
+                    }
+                };
             }
         }
     }
@@ -303,5 +309,47 @@ class PersistentStorage {
 
             DBOpenRequest.onerror = e => reject(e);
         })
+    }
+
+    static getGlobalContacts() {
+        return new Promise((resolve, reject) => {
+            const request = window.indexedDB.open('skydrop_store');
+            request.onsuccess = e => {
+                const db = e.target.result;
+                const transaction = db.transaction('global_contacts', 'readonly');
+                const getRequest = transaction.objectStore('global_contacts').getAll();
+                getRequest.onsuccess = () => resolve(getRequest.result);
+                getRequest.onerror = () => reject(getRequest.error);
+            };
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    static addGlobalContact(contact) {
+        return new Promise((resolve, reject) => {
+            const request = window.indexedDB.open('skydrop_store');
+            request.onsuccess = e => {
+                const transaction = e.target.result.transaction('global_contacts', 'readwrite');
+                transaction.objectStore('global_contacts').put(contact);
+                transaction.oncomplete = () => resolve(contact);
+                transaction.onerror = () => reject(transaction.error);
+                transaction.onabort = () => reject(transaction.error);
+            };
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    static deleteGlobalContact(pairId) {
+        return new Promise((resolve, reject) => {
+            const request = window.indexedDB.open('skydrop_store');
+            request.onsuccess = e => {
+                const transaction = e.target.result.transaction('global_contacts', 'readwrite');
+                transaction.objectStore('global_contacts').delete(pairId);
+                transaction.oncomplete = () => resolve(pairId);
+                transaction.onerror = () => reject(transaction.error);
+                transaction.onabort = () => reject(transaction.error);
+            };
+            request.onerror = () => reject(request.error);
+        });
     }
 }

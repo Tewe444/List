@@ -1,9 +1,8 @@
 /*
  * Skydrop without an own server (works on static hosting such as GitHub Pages).
  *
- * Devices find each other through the public PeerJS broker: everybody behind the same public IP
- * (= the same network) uses the same room. A room has numbered slots; each device takes the first
- * free slot and connects to the slots above its own, so every pair of devices ends up connected once.
+ * Opted-in devices find each other through a city-specific room on the public PeerJS broker.
+ * Paired devices use a separate persistent PeerJS ID and connect directly through a QR invitation.
  *
  * Everything travels directly from device to device over PeerJS data connections. File data is
  * encoded to base64 text in chunks by PairDrop's WSPeer ('ws-chunk') and decoded again on arrival.
@@ -13,7 +12,7 @@
  * the sum of both devices' measurements is published as 'peer-ping' and used to place far devices on outer rings.
  */
 
-const SKY_SLOTS = 16;              // max devices per network
+const SKY_SLOTS = 16;              // max devices per city
 const SKY_SCAN_INTERVAL = 4000;    // ms between looking for new devices
 const SKY_PING_INTERVAL = 3000;    // ms between ping tests
 const SKY_PING_TIMEOUT = 20000;    // ms without answer -> device is gone
@@ -30,6 +29,11 @@ class PeerJSConnection {
         this._ping = {};        // peerId -> my smoothed round trip time to that device in ms
         this._remotePing = {};  // peerId -> that device's smoothed round trip time to me in ms
         this._skin = null;
+        this._cityName = null;
+        this._globalPeerId = localStorage.getItem('skydrop_global_peer_id') || PeerJSConnection._uuid();
+        localStorage.setItem('skydrop_global_peer_id', this._globalPeerId);
+        this._globalContacts = new Map();
+        this._globalConnecting = new Set();
 
         this._myId = sessionStorage.getItem('peer_id') || PeerJSConnection._uuid();
         sessionStorage.setItem('peer_id', this._myId);
@@ -39,6 +43,11 @@ class PeerJSConnection {
         Events.on('skin-send', e => this.send(e.detail));
         Events.on('pagehide', _ => this._disconnect());
         Events.on('online', _ => this._start());
+        Events.on('global-pair-initiate', _ => this._createGlobalInvite());
+        Events.on('global-pair-join', e => this._joinGlobalInvite(e.detail));
+        Events.on('global-pair-response', e => this._respondToGlobalInvite(e.detail));
+        Events.on('global-remove-request', e => this._requestGlobalContactRemoval(e.detail));
+        Events.on('global-remove-response', e => this._respondToGlobalRemoval(e.detail));
 
         // wait one tick: PeersManager is created right after this connection and must hear these too
         setTimeout(_ => {
@@ -55,8 +64,12 @@ class PeerJSConnection {
             });
 
             setInterval(_ => this._pingAll(), SKY_PING_INTERVAL);
-            this._start();
         }, 0);
+    }
+
+    start(cityName = null) {
+        this._cityName = cityName;
+        return this._start();
     }
 
     // ---------- identity ----------
@@ -121,11 +134,9 @@ class PeerJSConnection {
 
     // ---------- joining the room ----------
 
-    async _roomId() {
-        // devices on the same network share the same public IP; only a hash of it is used as room name
-        const res = await fetch('https://api.ipify.org?format=json', {cache: 'no-store'});
-        const {ip} = await res.json();
-        return PeerJSConnection._hash('skydrop:' + ip).slice(0, 16);
+    async _roomId(cityName) {
+        const normalizedCity = cityName.normalize('NFKC').trim().toLowerCase();
+        return PeerJSConnection._hash('skydrop-city:' + normalizedCity).slice(0, 16);
     }
 
     _slotId(slot) {
@@ -133,22 +144,406 @@ class PeerJSConnection {
     }
 
     async _start() {
-        if (this._starting || (this._peer && !this._peer.destroyed)) return;
+        if (this._starting) return;
+        if (this._globalPeer && !this._globalPeer.destroyed
+            && (!this._cityName || (this._peer && !this._peer.destroyed))) return;
         this._starting = true;
         try {
-            this._room = await this._roomId();
-            await this._claimSlot(0);
-            console.log(`Skydrop: joined room ${this._room} as slot ${this._slot}`);
+            await this._claimGlobalPeer();
             Events.fire('ws-connected');
-            this._scan();
-            clearInterval(this._scanTimer);
-            this._scanTimer = setInterval(_ => this._scan(), SKY_SCAN_INTERVAL);
+            if (this._cityName && (!this._peer || this._peer.destroyed)) {
+                this._room = await this._roomId(this._cityName);
+                await this._claimSlot(0);
+                console.log(`Skydrop: joined city room ${this._room} as slot ${this._slot}`);
+                this._scan();
+                clearInterval(this._scanTimer);
+                this._scanTimer = setInterval(_ => this._scan(), SKY_SCAN_INTERVAL);
+            }
         }
         catch (e) {
-            console.error('Skydrop: could not join the network, retrying', e);
+            console.error('Skydrop: could not start networking, retrying', e);
             setTimeout(_ => this._start(), 3000);
         }
         this._starting = false;
+    }
+
+    _claimGlobalPeer() {
+        if (this._globalPeer && !this._globalPeer.destroyed) return Promise.resolve();
+
+        return new Promise((resolve, reject) => {
+            const peer = new peerjs.Peer(this._globalPeerId, {debug: 0});
+            this._globalPeer = peer;
+            let opened = false;
+
+            peer.on('open', _ => {
+                opened = true;
+                peer.on('connection', conn => this._setupGlobalConn(conn, false));
+                peer.on('disconnected', _ => {
+                    if (!peer.destroyed) peer.reconnect();
+                });
+                this._connectGlobalContacts();
+                clearInterval(this._globalContactTimer);
+                this._globalContactTimer = setInterval(_ => this._connectGlobalContacts(), 10000);
+                resolve();
+            });
+
+            peer.on('error', err => {
+                if (!opened) {
+                    peer.destroy();
+                    this._globalPeer = null;
+                    reject(err);
+                }
+                else if (err.type !== 'peer-unavailable') {
+                    console.warn('Skydrop: global PeerJS', err.type);
+                }
+            });
+        });
+    }
+
+    _globalInfo() {
+        return {
+            id: this._globalPeerId,
+            name: {...this._device, displayName: this._displayName},
+            rtcSupported: false,
+            skin: this._skin
+        };
+    }
+
+    _createGlobalInvite() {
+        if (!this._globalPeer || this._globalPeer.destroyed || !this._globalPeer.open) {
+            Events.fire('notify-user', Localization.getTranslation("notifications.global-pair-offline"));
+            return;
+        }
+
+        this._pendingInvite = {
+            pairId: PeerJSConnection._uuid(),
+            requestUuid: PeerJSConnection._uuid()
+        };
+        Events.fire('global-invite-ready', {
+            peerId: this._globalPeerId,
+            ...this._pendingInvite
+        });
+    }
+
+    _joinGlobalInvite(invite) {
+        if (!invite || !this._globalPeer || !this._globalPeer.open
+            || typeof invite.peerId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(invite.peerId)
+            || invite.peerId === this._globalPeerId
+            || !/^[0-9a-f-]{36}$/i.test(invite.pairId)
+            || !/^[0-9a-f-]{36}$/i.test(invite.requestUuid)) {
+            Events.fire('notify-user', Localization.getTranslation("notifications.global-pair-invalid"));
+            return;
+        }
+
+        const conn = this._globalPeer.connect(invite.peerId, {
+            reliable: true,
+            serialization: 'binary'
+        });
+        if (!conn) {
+            Events.fire('notify-user', Localization.getTranslation("notifications.global-pair-failed"));
+            return;
+        }
+        conn._skyInvite = invite;
+        this._setupGlobalConn(conn, true, {type: 'invite'});
+    }
+
+    _setupGlobalConn(conn, outgoing, handshake = null) {
+        conn._skyGlobal = true;
+        conn._skyOutgoing = outgoing;
+        conn.on('open', _ => {
+            if (handshake && handshake.type === 'invite') {
+                conn.send({
+                    type: 'global-pair-request',
+                    pairId: conn._skyInvite.pairId,
+                    requestUuid: conn._skyInvite.requestUuid,
+                    info: this._globalInfo()
+                });
+            }
+            else if (handshake && handshake.type === 'auth') {
+                conn.send({
+                    type: 'global-auth',
+                    pairId: handshake.contact.pairId,
+                    requestUuid: handshake.contact.requestUuid,
+                    info: this._globalInfo()
+                });
+            }
+        });
+        conn.on('data', msg => this._onGlobalData(conn, msg));
+        conn.on('close', _ => {
+            this._globalConnecting.delete(conn.peer);
+            this._onConnClosed(conn);
+        });
+        conn.on('error', err => console.warn('Skydrop: global connection', err.type || err));
+    }
+
+    async _onGlobalData(conn, msg) {
+        if (!msg || typeof msg !== 'object') return;
+
+        if (msg.type === 'global-pair-request') {
+            if (!this._pendingInvite
+                || msg.pairId !== this._pendingInvite.pairId
+                || msg.requestUuid !== this._pendingInvite.requestUuid
+                || !msg.info || msg.info.id !== conn.peer) {
+                conn.close();
+                return;
+            }
+            conn._skyPendingInfo = msg.info;
+            this._pendingGlobalConns = this._pendingGlobalConns || new Map();
+            this._pendingGlobalConns.set(conn.connectionId, conn);
+            Events.fire('global-pair-request', {
+                connectionId: conn.connectionId,
+                displayName: msg.info.name.displayName,
+                deviceName: msg.info.name.deviceName
+            });
+            return;
+        }
+
+        if (msg.type === 'global-pair-accepted') {
+            const invite = conn._skyInvite;
+            if (!invite || invite.pairId !== msg.pairId
+                || invite.requestUuid !== msg.requestUuid
+                || !msg.info || msg.info.id !== conn.peer) {
+                conn.close();
+                return;
+            }
+            const contact = {
+                pairId: invite.pairId,
+                requestUuid: invite.requestUuid,
+                remotePeerId: conn.peer,
+                displayName: msg.info.name.displayName,
+                deviceName: msg.info.name.deviceName,
+                isOwner: false
+            };
+            try {
+                await PersistentStorage.addGlobalContact(contact);
+                this._globalContacts.set(contact.pairId, contact);
+                conn.send({type: 'global-pair-stored', pairId: contact.pairId});
+                this._activateGlobalConnection(conn, contact, msg.info, true);
+                Events.fire('global-contact-added', contact);
+            } catch (e) {
+                console.error('Skydrop: could not store global contact', e);
+                Events.fire('notify-user', Localization.getTranslation("notifications.global-pair-save-failed"));
+                conn.close();
+            }
+            return;
+        }
+
+        if (msg.type === 'global-pair-stored') {
+            const contact = conn._skyContact;
+            if (!contact || contact.pairId !== msg.pairId || !conn._skyPendingInfo) {
+                conn.close();
+                return;
+            }
+            this._pendingInvite = null;
+            this._pendingGlobalConns.delete(conn.connectionId);
+            this._activateGlobalConnection(conn, contact, conn._skyPendingInfo, false);
+            Events.fire('global-contact-added', contact);
+            Events.fire('notify-user', Localization.getTranslation("notifications.global-pair-success"));
+            return;
+        }
+
+        if (msg.type === 'global-pair-declined') {
+            Events.fire('notify-user', Localization.getTranslation("notifications.global-pair-declined"));
+            conn.close();
+            return;
+        }
+
+        if (msg.type === 'global-auth' || msg.type === 'global-auth-ok') {
+            const contacts = await PersistentStorage.getGlobalContacts();
+            const contact = contacts.find(item =>
+                item.pairId === msg.pairId
+                && item.requestUuid === msg.requestUuid
+                && item.remotePeerId === conn.peer
+            );
+            if (!contact || !msg.info || msg.info.id !== conn.peer) {
+                conn.close();
+                return;
+            }
+            this._globalContacts.set(contact.pairId, contact);
+            if (msg.type === 'global-auth') {
+                conn.send({
+                    type: 'global-auth-ok',
+                    pairId: contact.pairId,
+                    requestUuid: contact.requestUuid,
+                    info: this._globalInfo()
+                });
+                this._activateGlobalConnection(conn, contact, msg.info, false);
+            }
+            else {
+                this._activateGlobalConnection(conn, contact, msg.info, true);
+            }
+            return;
+        }
+
+        if (msg.type === 'global-remove-request') {
+            const contact = this._globalContacts.get(msg.pairId);
+            if (!contact || contact.isOwner || contact.requestUuid !== msg.requestUuid
+                || contact.remotePeerId !== conn.peer) return;
+            Events.fire('global-remove-request-received', {
+                peerId: conn.peer,
+                pairId: msg.pairId,
+                requestUuid: msg.requestUuid,
+                displayName: contact.displayName
+            });
+            return;
+        }
+
+        if (msg.type === 'global-remove-ack') {
+            const contact = this._globalContacts.get(msg.pairId);
+            if (!contact || !contact.isOwner || contact.requestUuid !== msg.requestUuid
+                || contact.remotePeerId !== conn.peer) return;
+            try {
+                await this._deleteGlobalContact(contact);
+                Events.fire('notify-user', Localization.getTranslation("notifications.global-contact-removed"));
+            } catch (error) {
+                console.error('Skydrop: could not remove global contact', error);
+                Events.fire('notify-user', Localization.getTranslation("notifications.global-remove-failed"));
+            }
+            return;
+        }
+
+        if (msg.type === 'global-remove-declined') {
+            Events.fire('notify-user', Localization.getTranslation("notifications.global-remove-declined"));
+            return;
+        }
+
+        this._onData(conn, msg);
+    }
+
+    async _connectGlobalContacts() {
+        try {
+            const contacts = await PersistentStorage.getGlobalContacts();
+            contacts.forEach(contact => this._globalContacts.set(contact.pairId, contact));
+
+            contacts.forEach(contact => {
+                if (this._conns[contact.remotePeerId] || this._globalConnecting.has(contact.remotePeerId)) return;
+                this._globalConnecting.add(contact.remotePeerId);
+                const conn = this._globalPeer.connect(contact.remotePeerId, {
+                    reliable: true,
+                    serialization: 'binary'
+                });
+                if (conn) this._setupGlobalConn(conn, true, {type: 'auth', contact});
+                else this._globalConnecting.delete(contact.remotePeerId);
+            });
+        } catch (error) {
+            console.error('Skydrop: could not load global contacts', error);
+        }
+    }
+
+    _activateGlobalConnection(conn, contact, info, outgoing) {
+        const peerId = contact.remotePeerId;
+        const old = this._conns[peerId];
+        if (old && old !== conn) old.close();
+
+        conn._skyPeerId = peerId;
+        conn._skyPairId = contact.pairId;
+        conn._skyRequestUuid = contact.requestUuid;
+        conn._skyRoomType = 'secret';
+        conn._skyRoomId = contact.pairId;
+        conn._skyLastPong = Date.now();
+        this._globalConnecting.delete(peerId);
+        this._conns[peerId] = conn;
+        this._info[peerId] = info;
+
+        const roomInfo = {roomType: 'secret', roomId: contact.pairId};
+        if (outgoing) Events.fire('peers', {peers: [info], ...roomInfo});
+        else Events.fire('peer-joined', {peer: info, ...roomInfo});
+        this._sendPing(peerId, conn);
+    }
+
+    async _respondToGlobalInvite(response) {
+        const conn = this._pendingGlobalConns && this._pendingGlobalConns.get(response.connectionId);
+        if (!conn || !this._pendingInvite) return;
+
+        if (!response.accepted) {
+            conn.send({type: 'global-pair-declined'});
+            this._pendingGlobalConns.delete(response.connectionId);
+            conn.close();
+            return;
+        }
+
+        const info = conn._skyPendingInfo;
+        const contact = {
+            pairId: this._pendingInvite.pairId,
+            requestUuid: this._pendingInvite.requestUuid,
+            remotePeerId: conn.peer,
+            displayName: info.name.displayName,
+            deviceName: info.name.deviceName,
+            isOwner: true
+        };
+        try {
+            await PersistentStorage.addGlobalContact(contact);
+            this._globalContacts.set(contact.pairId, contact);
+            conn._skyContact = contact;
+            this._pendingInvite = null;
+            conn.send({
+                type: 'global-pair-accepted',
+                pairId: contact.pairId,
+                requestUuid: contact.requestUuid,
+                info: this._globalInfo()
+            });
+        } catch (e) {
+            console.error('Skydrop: could not store global contact', e);
+            Events.fire('notify-user', Localization.getTranslation("notifications.global-pair-save-failed"));
+        }
+    }
+
+    async _requestGlobalContactRemoval(pairId) {
+        const contact = this._globalContacts.get(pairId);
+        if (!contact || !contact.isOwner) return;
+
+        const conn = this._conns[contact.remotePeerId];
+        if (!conn || !conn.open) {
+            Events.fire('notify-user', Localization.getTranslation("notifications.global-remove-peer-offline"));
+            return;
+        }
+        conn.send({
+            type: 'global-remove-request',
+            pairId: contact.pairId,
+            requestUuid: contact.requestUuid
+        });
+        Events.fire('notify-user', Localization.getTranslation("notifications.global-remove-request-sent"));
+    }
+
+    async _respondToGlobalRemoval(response) {
+        const contact = this._globalContacts.get(response.pairId);
+        if (!contact || contact.isOwner || contact.requestUuid !== response.requestUuid) return;
+
+        const conn = this._conns[contact.remotePeerId];
+        if (!conn || !conn.open) return;
+        if (!response.accepted) {
+            conn.send({type: 'global-remove-declined'});
+            return;
+        }
+
+        try {
+            await PersistentStorage.deleteGlobalContact(contact.pairId);
+            this._globalContacts.delete(contact.pairId);
+            Events.fire('global-contact-removed', contact.pairId);
+            conn.send({
+                type: 'global-remove-ack',
+                pairId: contact.pairId,
+                requestUuid: contact.requestUuid
+            });
+            setTimeout(() => {
+                conn.close();
+                this._onConnClosed(conn);
+            }, 150);
+        } catch (error) {
+            console.error('Skydrop: could not remove global contact', error);
+            Events.fire('notify-user', Localization.getTranslation("notifications.global-remove-failed"));
+        }
+    }
+
+    async _deleteGlobalContact(contact) {
+        await PersistentStorage.deleteGlobalContact(contact.pairId);
+        this._globalContacts.delete(contact.pairId);
+        const conn = this._conns[contact.remotePeerId];
+        if (conn) {
+            conn.close();
+            this._onConnClosed(conn);
+        }
+        Events.fire('global-contact-removed', contact.pairId);
     }
 
     _claimSlot(slot) {
@@ -187,7 +582,9 @@ class PeerJSConnection {
 
     _restart() {
         clearInterval(this._scanTimer);
-        Object.values(this._conns).forEach(conn => conn.close());
+        Object.values(this._conns).forEach(conn => {
+            if (conn._skyRoomType !== 'secret') conn.close();
+        });
         if (this._peer && !this._peer.destroyed) this._peer.destroy();
         this._peer = null;
         Events.fire('ws-disconnected');
@@ -300,6 +697,8 @@ class PeerJSConnection {
 
         conn._skyPeerId = info.id;
         conn._skySlot = msg.slot;
+        conn._skyRoomType = 'ip';
+        conn._skyRoomId = this._room;
         conn._skyLastPong = Date.now();
         this._conns[info.id] = conn;
         this._info[info.id] = info;
@@ -317,14 +716,15 @@ class PeerJSConnection {
         }
         const peerId = conn._skyPeerId;
         if (!peerId || conn._skyReplaced || this._conns[peerId] !== conn) return;
-        this._forget(peerId);
+        this._forget(peerId, conn._skyRoomType, conn._skyRoomId);
     }
 
-    _forget(peerId) {
+    _forget(peerId, roomType = 'ip', roomId = this._room) {
         delete this._conns[peerId];
         delete this._ping[peerId];
         delete this._remotePing[peerId];
-        Events.fire('peer-left', {peerId, roomType: 'ip', roomId: this._room, disconnect: true});
+        delete this._info[peerId];
+        Events.fire('peer-left', {peerId, roomType, roomId, disconnect: true});
     }
 
     // ---------- ping test ----------
@@ -365,7 +765,7 @@ class PeerJSConnection {
         Events.fire('peer-ping', {peerId, ping});
     }
 
-    // ---------- API used by PeersManager, WSPeer and the skins ----------
+    // ---------- API used by PeersManager and WSPeer ----------
 
     send(msg) {
         if (msg.type === 'skin-update') this._skin = {...msg.skin};
@@ -389,6 +789,7 @@ class PeerJSConnection {
         if (msg.type === 'skin-update' || msg.type === 'skin-move' || msg.type === 'skin-action') {
             Object.values(this._conns).forEach(conn => conn.open && conn.send(msg));
         }
+
         // other messages were meant for the old server (rooms, pairing) and are not needed anymore
     }
 
@@ -400,6 +801,7 @@ class PeerJSConnection {
         // give the goodbye a moment to leave before closing everything
         setTimeout(_ => {
             if (this._peer && !this._peer.destroyed) this._peer.destroy();
+            if (this._globalPeer && !this._globalPeer.destroyed) this._globalPeer.destroy();
         }, 50);
     }
 }
