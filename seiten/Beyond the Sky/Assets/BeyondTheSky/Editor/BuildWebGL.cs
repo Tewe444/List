@@ -22,7 +22,7 @@ namespace BeyondTheSky.EditorTools
             PlayerSettings.WebGL.decompressionFallback = true;
             PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.None;
-            PlayerSettings.WebGL.template = "APPLICATION:Default";
+            PlayerSettings.WebGL.template = "PROJECT:BeyondTheSky"; // eigene Seite: Vollbild, dunkel, eigener Ladebalken
 
             if (Directory.Exists(OutDir)) Directory.Delete(OutDir, true);
             var options = new BuildPlayerOptions

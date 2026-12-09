@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <style>
+    :root { --bg:#070a11; --text:#e0e8f2; --dim:rgba(224,232,242,.6); --faint:rgba(224,232,242,.32); --line:rgba(224,232,242,.12); --accent:#f0b45a; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--text);
+      font:15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    #unity-canvas { position:fixed; inset:0; width:100%; height:100%; display:block; background:var(--bg); outline:none; }
+
+    #loader { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:24px;
+      background:radial-gradient(ellipse at 50% 120%, #121a28 0%, var(--bg) 60%); transition:opacity .6s ease; z-index:2; }
+    #loader.done { opacity:0; pointer-events:none; }
+    #loader img { width:88px; height:88px; border-radius:20px; }
+    #loader h1 { font-size:28px; font-weight:400; letter-spacing:.02em; }
+    .bar { width:min(320px, 70vw); height:2px; background:var(--line); border-radius:1px; overflow:hidden; }
+    .bar > div { height:100%; width:0; background:var(--accent); transition:width .25s ease; }
+    #status { font-size:13px; color:var(--faint); font-variant-numeric:tabular-nums; min-height:20px; }
+    .keys { position:absolute; bottom:32px; font-size:13px; color:var(--faint); text-align:center; padding:0 24px; }
+    kbd { font:12px/1 ui-monospace, Consolas, monospace; color:var(--dim); border:1px solid var(--line); border-bottom-width:2px;
+      border-radius:4px; padding:2px 6px; margin:0 2px; }
+    #mobile { display:none; color:var(--accent); font-size:13px; }
+
+    #full { position:fixed; right:16px; bottom:16px; width:36px; height:36px; border-radius:8px; z-index:1;
+      border:1px solid var(--line); background:rgba(7,10,17,.6); color:var(--dim); cursor:pointer;
+      display:none; align-items:center; justify-content:center; opacity:.5; transition:opacity .2s; }
+    #full:hover { opacity:1; color:var(--text); }
+    #full svg { width:16px; height:16px; }
+    #error { position:fixed; left:50%; top:24px; transform:translateX(-50%); max-width:min(560px, 90vw); z-index:3; display:none;
+      background:#1a1214; border:1px solid rgba(240,120,90,.35); color:#f2c9bd; border-radius:10px; padding:12px 16px; font-size:13px; }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+
+  <div id="loader">
+    <img src="logo.svg" alt="">
+    <h1>{{{ PRODUCT_NAME }}}</h1>
+    <div class="bar"><div id="fill"></div></div>
+    <div id="status">Lädt …</div>
+    <div id="mobile">Am besten am Computer mit Maus und Tastatur spielen</div>
+    <div class="keys">Klick ins Bild fängt die Maus &nbsp;·&nbsp; <kbd>F2</kbd> alle Tasten &nbsp;·&nbsp; <kbd>Esc</kbd> Menü</div>
+  </div>
+
+  <button id="full" title="Vollbild" aria-label="Vollbild">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>
+  </button>
+  <div id="error"></div>
+
+  <script>
+    const canvas = document.querySelector("#unity-canvas");
+    const fill = document.querySelector("#fill"), status = document.querySelector("#status");
+    const loader = document.querySelector("#loader"), full = document.querySelector("#full"), errorBox = document.querySelector("#error");
+
+    if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) document.querySelector("#mobile").style.display = "block";
+
+    function showError(msg, type) {
+      if (type !== "error") { console.warn(msg); return; }
+      errorBox.textContent = msg;
+      errorBox.style.display = "block";
+    }
+
+    const config = {
+      arguments: [],
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+      workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if MEMORY_FILENAME
+      memoryUrl: "Build/{{{ MEMORY_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+      symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      showBanner: showError,
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+    };
+
+    const script = document.createElement("script");
+    script.src = "Build/{{{ LOADER_FILENAME }}}";
+    script.onload = () => {
+      createUnityInstance(canvas, config, (p) => {
+        const pct = Math.round(p * 100);
+        fill.style.width = pct + "%";
+        status.textContent = pct < 90 ? `Lädt … ${pct} %` : "Startet das Universum …";
+      }).then((instance) => {
+        fill.style.width = "100%";
+        loader.classList.add("done");
+        setTimeout(() => loader.remove(), 700);
+        full.style.display = "flex";
+        full.onclick = () => instance.SetFullscreen(1);
+        canvas.focus();
+      }).catch((message) => {
+        status.textContent = "Konnte nicht starten";
+        showError(String(message), "error");
+      });
+    };
+    script.onerror = () => { status.textContent = "Spieldateien nicht gefunden"; };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>
