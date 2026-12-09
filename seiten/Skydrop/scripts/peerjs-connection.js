@@ -290,11 +290,8 @@ class PeerJSConnection {
             conn._skyPendingInfo = msg.info;
             this._pendingGlobalConns = this._pendingGlobalConns || new Map();
             this._pendingGlobalConns.set(conn.connectionId, conn);
-            Events.fire('global-pair-request', {
-                connectionId: conn.connectionId,
-                displayName: msg.info.name.displayName,
-                deviceName: msg.info.name.deviceName
-            });
+            // whoever scanned the QR code shown on this device is accepted right away
+            this._respondToGlobalInvite({connectionId: conn.connectionId, accepted: true});
             return;
         }
 

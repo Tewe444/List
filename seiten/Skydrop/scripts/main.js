@@ -73,7 +73,9 @@ class Skydrop {
         // Evaluate invitations after the PeerJS connection is ready.
         console.log("Evaluate URL params after the PeerJS connection is established.");
         Events.on('ws-connected', _ => this.evaluateUrlParams(), {once: true});
-        const cityName = await this.locationConsentDialog.chooseCity();
+        // opened through a pairing QR code: connect directly, location is not needed
+        const viaQr = new URLSearchParams(location.hash.substring(1)).has('global_peer');
+        const cityName = viaQr ? null : await this.locationConsentDialog.chooseCity();
         await this.server.start(cityName);
     }
 
