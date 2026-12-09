@@ -73,7 +73,17 @@ namespace BeyondTheSky
             {
                 if (!fleet.Docking && fleet.DockDistance <= fleet.dockRange)
                     Hud.Label(new Rect(0, Screen.height - 140, Screen.width, 24), $"<color={Hud.AccentHex}>N</color>   Andocken", Hud.Center);
-                if (!fleet.Docking) CarrierMarker(fleet.carrier.transform.position, Vector3.Distance(ship.transform.position, fleet.carrier.transform.position));
+                if (!fleet.Docking) Marker(fleet.carrier.transform.position, FormatDist(Vector3.Distance(ship.transform.position, fleet.carrier.transform.position)), MarkerRed);
+            }
+            // Ziel von der Sternenkarte: bernsteinfarbener Punkt in Richtung des Planeten
+            ShipAutopilot ap = autopilot != null ? autopilot : fleet != null && fleet.carrier != null ? fleet.carrier.GetComponent<ShipAutopilot>() : null;
+            Camera mc = Camera.main;
+            if (ap != null && ap.Target != null && mc != null)
+            {
+                DVec3 camW = FloatingOrigin.ToWorld(mc.transform.position);
+                Vector3 dir = (ap.Target.position - camW).Normalized.ToVector3();
+                double surf = System.Math.Max(0.0, ap.Target.DistanceToSurface(FloatingOrigin.ToWorld(ship.transform.position)));
+                Marker(mc.transform.position + dir * 1000f, FormatDist(surf), MarkerTarget);
             }
             // Steuerknüppel: kleiner Punkt, wie weit die Maus auslenkt
             Vector2 s = ship.Stick * 120f;
@@ -142,13 +152,14 @@ namespace BeyondTheSky
         }
 
         /// <summary>Bis 10 km in Metern, bis 100 km in Kilometern, darüber in Megametern (1 Mm = 1000 km).</summary>
-        private static string FormatDist(float m) =>
-            m < 10000f ? $"{m:N0} m" : m < 100000f ? $"{m / 1000f:F1} km" : $"{m / 1000000f:F2} Mm";
+        private static string FormatDist(double m) =>
+            m < 10000 ? $"{m:N0} m" : m < 100000 ? $"{m / 1000:F1} km" : $"{m / 1000000:N2} Mm";
 
         private static readonly Color MarkerRed = new Color(0.95f, 0.3f, 0.25f, 0.95f);
+        private static readonly Color MarkerTarget = new Color(0.94f, 0.71f, 0.35f, 0.95f);
 
         /// <summary>Kleiner roter Punkt auf der Korvette, darunter die Entfernung. Außerhalb des Bildes: am Rand.</summary>
-        private static void CarrierMarker(Vector3 world, float dist)
+        private static void Marker(Vector3 world, string dist, Color color)
         {
             Camera cam = Camera.main;
             if (cam == null) return;
@@ -166,8 +177,8 @@ namespace BeyondTheSky
                 float sx = (mid.x - pad) / Mathf.Max(Mathf.Abs(d2.x), 1e-4f), sy = (mid.y - pad) / Mathf.Max(Mathf.Abs(d2.y), 1e-4f);
                 c = mid + d2 * Mathf.Min(sx, sy);
             }
-            Hud.Fill(new Rect(c.x - 2.5f, c.y - 2.5f, 5f, 5f), MarkerRed);
-            Hud.Label(new Rect(c.x - 60f, c.y + 5f, 120f, 18f), FormatDist(dist), Hud.CenterSmall);
+            Hud.Fill(new Rect(c.x - 2.5f, c.y - 2.5f, 5f, 5f), color);
+            Hud.Label(new Rect(c.x - 60f, c.y + 5f, 120f, 18f), dist, Hud.CenterSmall);
         }
 
         private static string FormatSpeed(float mps) =>
