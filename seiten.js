@@ -187,6 +187,17 @@ const SEITEN = [
     infoText: "Achtung: Die Inhalte auf dieser Website sind noch in der OpenBeta Also es konnen bugs kommen"
   },
   {
+    id: "beyond-the-sky",
+    kategorie: "games",
+    name: "Beyond the Sky",
+    ordner: "Beyond the Sky",
+    datei: "Web/index.html",
+    bild: "seiten/Beyond the Sky/logo.svg",
+    beschreibung: "Weltraum-Shooter · Maus und Tastatur",
+    zeigeInfo: true,
+    infoText: "Beyond the Sky lädt beim ersten Start etwas länger und läuft am besten am Computer mit Maus und Tastatur. Klick ins Bild fängt die Maus, F2 zeigt alle Tasten"
+  },
+  {
     id: "door24-game",
     kategorie: "games",
     name: "Türchen-24-Spiel",

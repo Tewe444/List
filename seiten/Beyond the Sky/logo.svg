@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Beyond the Sky">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070a11"/>
+      <stop offset="1" stop-color="#121a28"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f0b45a" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#f0b45a"/>
+      <stop offset="1" stop-color="#f0b45a" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="badge"><rect width="512" height="512" rx="116"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#badge)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+
+    <!-- Sterne -->
+    <g fill="#e0e8f2">
+      <circle cx="92" cy="104" r="3" opacity=".7"/>
+      <circle cx="410" cy="86" r="2.5" opacity=".55"/>
+      <circle cx="146" cy="214" r="2" opacity=".45"/>
+      <circle cx="396" cy="208" r="3" opacity=".65"/>
+      <circle cx="72" cy="300" r="2" opacity=".4"/>
+      <circle cx="446" cy="312" r="2" opacity=".4"/>
+      <circle cx="322" cy="62" r="2" opacity=".5"/>
+      <circle cx="196" cy="58" r="1.8" opacity=".4"/>
+    </g>
+
+    <!-- Planet mit Sonnenaufgang am Horizont -->
+    <circle cx="256" cy="975" r="520" fill="#0d1320"/>
+    <circle cx="256" cy="975" r="520" fill="none" stroke="url(#rim)" stroke-width="5"/>
+    <circle cx="256" cy="975" r="532" fill="none" stroke="url(#rim)" stroke-width="14" opacity=".18"/>
+
+    <!-- Jäger, steigt über den Horizont hinaus -->
+    <path fill="#e6ebf2" d="M256 108
+      L270 190 L276 236
+      L360 292 L364 314 L282 296
+      L276 330 L302 350 L302 362 L256 354
+      L210 362 L210 350 L236 330
+      L230 296 L148 314 L152 292 L236 236
+      L242 190 Z"/>
+    <path fill="#121a28" d="M256 150 L264 200 L248 200 Z" opacity=".55"/>
+    <!-- Triebwerk -->
+    <rect x="244" y="356" width="24" height="10" rx="4" fill="#f0b45a"/>
+    <rect x="248" y="368" width="16" height="22" rx="8" fill="#f0b45a" opacity=".35"/>
+  </g>
+</svg>

@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Planet
+  m_Shader: {fileID: 4800000, guid: 9fbdc883ee991b34b95ffa307b115cbc, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _AtmoStrength: 0
+    - _CraterAmount: 1
+    - _PlanetType: 0
+    - _Relief: 1
+    m_Colors:
+    - _AtmoColor: {r: 0.95, g: 0.6, b: 0.45, a: 1}
+    - _CanyonDir: {r: 1, g: 0, b: 0, a: 0}
+    - _CanyonNormal: {r: 0, g: 1, b: 0, a: 0}
+    - _ColorA: {r: 0.74, g: 0.39999998, b: 0.21999997, a: 1}
+    - _ColorB: {r: 0.35999998, g: 0.18999997, b: 0.11999995, a: 1}
+    - _ColorC: {r: 0.95, g: 0.9, b: 0.86, a: 1}
+    - _Feature1: {r: 0, g: 1, b: 0, a: 0}
+    - _Feature2: {r: 0, g: 1, b: 0, a: 0}
+    - _Feature3: {r: 0, g: 1, b: 0, a: 0}
+    - _NoiseOffset: {r: 0, g: 0, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
