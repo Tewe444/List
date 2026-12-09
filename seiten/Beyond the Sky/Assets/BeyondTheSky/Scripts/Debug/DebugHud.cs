@@ -67,6 +67,15 @@ namespace BeyondTheSky
                 if (prompt != null) Hud.Label(new Rect(0, c.y + 36, Screen.width, 24), $"<color={Hud.AccentHex}>F</color>   {prompt}", Hud.Center);
                 return;
             }
+            // Andocken: Hinweis, sobald der Jäger nah genug an der Korvette ist
+            PlayerFleet fleet = PlayerFleet.Instance;
+            if (fleet != null && fleet.Active == fleet.fighter && !fleet.FighterDocked)
+            {
+                string dock = fleet.Docking ? null
+                    : fleet.DockDistance <= fleet.dockRange ? $"<color={Hud.AccentHex}>N</color>   Andocken"
+                    : $"<color={Hud.FaintHex}>Korvette {FormatDist(fleet.DockDistance)}</color>";
+                if (dock != null) Hud.Label(new Rect(0, Screen.height - 140, Screen.width, 24), dock, Hud.Center);
+            }
             // Steuerknüppel: kleiner Punkt, wie weit die Maus auslenkt
             Vector2 s = ship.Stick * 120f;
             if (s.sqrMagnitude > 4f) Hud.Fill(new Rect(c.x + s.x - 2f, c.y - s.y - 2f, 4f, 4f), Hud.Faint);
@@ -132,6 +141,8 @@ namespace BeyondTheSky
             if (p == null) return "";
             return $"{p.name}  ·  {p.TypeName}  ·  {dist / 1000.0:N0} km";
         }
+
+        private static string FormatDist(float m) => m >= 1000f ? $"{m / 1000f:F1} km" : $"{m:F0} m";
 
         private static string FormatSpeed(float mps) =>
             mps >= 1000f ? $"{mps / 1000f:F2} km/s" : $"{mps:F0} m/s";

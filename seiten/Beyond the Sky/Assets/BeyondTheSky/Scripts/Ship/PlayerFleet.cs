@@ -21,11 +21,15 @@ namespace BeyondTheSky
         public Vector3 dockLocal = new Vector3(0f, 9f, -8f);
         [Tooltip("Startplatz des Jägers neben der Korvette (lokal).")]
         public Vector3 startLocal = new Vector3(42f, 0f, 6f);
-        public float dockRange = 400f;
+        public float dockRange = 150f;   // so nah muss der Jäger am Andockplatz sein
+        public float dockMaxRelSpeed = 60f;
         public bool startInFighter = true;
 
         public ShipController Active { get; private set; }
         public bool FighterDocked { get; private set; }
+        public bool Docking { get; private set; }
+        /// <summary>Abstand Jäger – Andockplatz auf der Korvette.</summary>
+        public float DockDistance => fighter != null && carrier != null ? Vector3.Distance(fighter.transform.position, carrier.transform.TransformPoint(dockLocal)) : 0f;
         public static PlayerFleet Instance { get; private set; }
         /// <summary>Restzeit bis zum Ersatzschiff nach einer Zerstörung (0 = nichts los).</summary>
         public float RespawnIn => Mathf.Max(0f, _respawnAt - _clock);
@@ -119,7 +123,7 @@ namespace BeyondTheSky
             }
             Keyboard kb = Keyboard.current;
             if (kb == null || Active == null || GameUI.Blocking || !kb.nKey.wasPressedThisFrame) return;
-            if (!Active.controlsEnabled) return; // im Menü, beim Herumlaufen, freie Kamera
+            if (Docking || !Active.controlsEnabled) return; // beim Andocken, im Menü, beim Herumlaufen, freie Kamera
             Switch();
         }
 
@@ -133,20 +137,84 @@ namespace BeyondTheSky
             }
             if (Active == fighter)
             {
-                float d = Vector3.Distance(fighter.transform.position, carrier.transform.position);
+                float d = DockDistance;
                 if (d > dockRange)
                 {
-                    fighter.ShowMessage($"Mutterschiff zu weit weg: {d / 1000f:F1} km (andocken bis {dockRange:F0} m)");
+                    fighter.ShowMessage(d >= 1000f ? $"Korvette zu weit weg: {d / 1000f:F1} km · näher als {dockRange:F0} m ranfliegen"
+                                                   : $"Korvette zu weit weg: {d:F0} m · näher als {dockRange:F0} m ranfliegen");
                     return false;
                 }
-                Dock();
-                TakeControl(carrier);
-                carrier.ShowMessage("Angedockt – du bist auf der Korvette");
+                float rel = (fighter.Velocity - carrier.Velocity).magnitude;
+                if (rel > dockMaxRelSpeed)
+                {
+                    fighter.ShowMessage($"Zu schnell zum Andocken: {rel:F0} m/s · unter {dockMaxRelSpeed:F0} m/s abbremsen (X)");
+                    return false;
+                }
+                if (!Application.isPlaying) { Dock(); TakeControl(carrier); return true; } // Editor-Tests: sofort
+                StartCoroutine(DockSequence());
                 return true;
             }
             Launch();
             fighter.ShowMessage("Jäger gestartet");
             return true;
+        }
+
+        /// <summary>
+        /// Andocken mit Anflug: Traktorstrahl fasst den Jäger, zieht ihn über den Andockplatz,
+        /// richtet ihn aus, senkt ihn ab, Klammern schließen – erst dann wechselt man auf die Korvette.
+        /// </summary>
+        private System.Collections.IEnumerator DockSequence()
+        {
+            Docking = true;
+            fighter.controlsEnabled = false;
+            fighter.ClearInputs();
+            fighter.enabled = false;
+            var weapons = fighter.GetComponent<ShipWeapons>();
+            if (weapons != null) weapons.CloseMenu();
+            fighter.ShowMessage("Traktorstrahl erfasst den Jäger");
+            GameAudio.Play2D(Sfx.Shield, 0.5f);
+
+            // Bewegung im Raum der Korvette, damit sie weiterfliegen darf
+            fighter.transform.SetParent(carrier.transform, true);
+            Vector3 p0 = fighter.transform.localPosition;
+            Quaternion r0 = fighter.transform.localRotation;
+            Vector3 hover = dockLocal + Vector3.up * 7f;
+            Color beam = new Color(0.55f, 0.8f, 1f) * 3f;
+
+            float approach = Mathf.Clamp(Vector3.Distance(p0, hover) / 45f, 1.2f, 3.5f);
+            float beamTimer = 0f;
+            for (float t = 0f; t < approach; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / approach);
+                fighter.transform.localPosition = Vector3.Lerp(p0, hover, k);
+                fighter.transform.localRotation = Quaternion.Slerp(r0, Quaternion.identity, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / approach * 1.3f)));
+                beamTimer -= Time.deltaTime;
+                if (beamTimer <= 0f)
+                {
+                    beamTimer = 0.04f;
+                    FxBeam.Spawn(carrier.transform.TransformPoint(dockLocal), fighter.transform.position, beam, 0.6f, 0.07f);
+                }
+                yield return null;
+            }
+            fighter.ShowMessage("Absenken …");
+            const float lower = 1.1f;
+            for (float t = 0f; t < lower; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / lower);
+                fighter.transform.localPosition = Vector3.Lerp(hover, dockLocal, k);
+                fighter.transform.localRotation = Quaternion.identity;
+                yield return null;
+            }
+            // Klammern schließen
+            Dock();
+            Vector3 at = carrier.transform.TransformPoint(dockLocal);
+            FxFlash.Spawn(at, new Color(0.6f, 0.85f, 1f) * 4f, 1f, 6f, 0.35f, null, 25f);
+            CameraShake.Add(at, 0.35f, 200f);
+            fighter.ShowMessage("Verbunden");
+            yield return new WaitForSeconds(0.6f);
+            TakeControl(carrier);
+            carrier.ShowMessage("Angedockt · du bist auf der Korvette");
+            Docking = false;
         }
 
         public void Dock()
