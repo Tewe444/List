@@ -14,7 +14,7 @@ namespace BeyondTheSky
         private void OnGUI()
         {
             PlayerFleet fleet = PlayerFleet.Instance;
-            if (fleet == null || fleet.Active == null || GameUI.Blocking) return;
+            if (fleet == null || fleet.Active == null || GameUI.Blocking || GameUI.Cinematic) return;
 
             if (!string.IsNullOrEmpty(fleet.DeathText))
             {

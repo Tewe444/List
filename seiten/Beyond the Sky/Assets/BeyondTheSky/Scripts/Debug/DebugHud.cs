@@ -26,7 +26,7 @@ namespace BeyondTheSky
 
         private void OnGUI()
         {
-            if (GameUI.Blocking) return;
+            if (GameUI.Blocking || GameUI.Cinematic) return;
             bool walking = crew != null && !crew.Seated;
             bool flying = ship != null && (ship.controlsEnabled || walking);
             Transform f = flying ? ship.transform : flyCamera != null && flyCamera.enabled ? flyCamera.transform : focus;

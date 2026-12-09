@@ -252,7 +252,7 @@ namespace BeyondTheSky
 
         private void OnGUI()
         {
-            if (ship == null || (!ship.controlsEnabled && !MenuOpen) || GameUI.Blocking) return;
+            if (ship == null || (!ship.controlsEnabled && !MenuOpen) || GameUI.Blocking || GameUI.Cinematic) return;
             Camera cam = Camera.main;
 
             if (MenuOpen)

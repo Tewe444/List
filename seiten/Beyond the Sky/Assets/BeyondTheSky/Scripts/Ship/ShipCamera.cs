@@ -66,7 +66,43 @@ namespace BeyondTheSky
                 }
             }
             if (!_initialized) Snap();
+            if (_cinematic) { Orbit(Time.deltaTime); return; }
             Place(Time.deltaTime);
+        }
+
+        private bool _cinematic;
+        private Mode _beforeCinematic;
+        private float _orbitAngle;
+
+        /// <summary>Reise-Zwischensequenz: Kamera kreist langsam um das Schiff.</summary>
+        public void SetCinematic(bool on)
+        {
+            if (on == _cinematic || mode == Mode.Walk || mode == Mode.Free) return;
+            _cinematic = on;
+            if (on)
+            {
+                _beforeCinematic = mode;
+                _orbitAngle = 150f;
+                if (mode == Mode.Cockpit) { mode = Mode.Chase; ApplyMode(); }
+            }
+            else
+            {
+                mode = _beforeCinematic;
+                ApplyMode();
+                Snap();
+            }
+        }
+
+        private void Orbit(float dt)
+        {
+            _orbitAngle += dt * 9f;
+            float dist = chaseOffset.magnitude * 1.5f;
+            float elev = 14f + Mathf.Sin(_orbitAngle * 0.05f) * 9f;
+            Transform s = ship.transform;
+            Vector3 offset = s.rotation * (Quaternion.Euler(elev, _orbitAngle, 0f) * (Vector3.back * dist));
+            transform.position = s.position + offset;
+            transform.rotation = Quaternion.LookRotation(s.position + s.forward * dist * 0.15f - transform.position, s.up);
+            if (_cam != null) _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, 48f, 1f - Mathf.Exp(-2f * dt));
         }
 
         /// <summary>Anderes Schiff steuern (Jäger ↔ Korvette).</summary>

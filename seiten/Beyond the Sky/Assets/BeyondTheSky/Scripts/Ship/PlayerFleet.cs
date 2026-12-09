@@ -37,7 +37,11 @@ namespace BeyondTheSky
         private float _clock, _respawnAt;
         private ShipHealth _dead;
 
-        private void Awake() => Instance = this;
+        private void Awake()
+        {
+            Instance = this;
+            if (GetComponent<TravelCutscene>() == null) gameObject.AddComponent<TravelCutscene>();
+        }
 
         private void OnEnable()
         {

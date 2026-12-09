@@ -64,6 +64,8 @@ namespace BeyondTheSky
     {
         public static bool MenuOpen, MapOpen;
         public static bool Blocking => MenuOpen || MapOpen;
+        /// <summary>Zwischensequenz läuft: Anzeigen ausblenden.</summary>
+        public static bool Cinematic;
         /// <summary>In diesem Frame wurde Esc schon von einem Fenster verbraucht (kein Pausenmenü öffnen).</summary>
         public static int EscConsumedFrame = -1;
 
