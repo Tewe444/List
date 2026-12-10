@@ -12,7 +12,7 @@ namespace BeyondTheSky
     /// </summary>
     public class TouchControls : MonoBehaviour
     {
-        private enum B { None, Stick, Look, Fire, Missile, Boost, Gas, Reverse, Brake, Cruise, Switch, Autopilot, Map, Menu, Camera, Interact, Jump }
+        private enum B { None, Stick, Look, Fire, Missile, Boost, Gas, Reverse, Brake, Cruise, Switch, Autopilot, Map, Menu, Camera, Interact, Jump, Land }
 
         public static bool Visible { get; private set; }
         public static Vector2 Steer { get; private set; }
@@ -34,6 +34,7 @@ namespace BeyondTheSky
         public static bool CameraTap => Tapped.Contains(B.Camera);
         public static bool InteractTap => Tapped.Contains(B.Interact);
         public static bool JumpTap => Tapped.Contains(B.Jump);
+        public static bool LandTap => Tapped.Contains(B.Land);
 
         private readonly Dictionary<int, B> _owner = new Dictionary<int, B>();
         private Vector2 _stickOrigin, _stickPos;
@@ -146,6 +147,7 @@ namespace BeyondTheSky
                 _buttons.Add((B.Gas, C(w - 3.9f * r, h - 3.7f * r, r * 0.7f), "Gas"));
                 _buttons.Add((B.Reverse, C(w - 6.2f * r, h - 1.1f * r, r * 0.55f), "Zurück"));
                 _buttons.Add((B.Brake, C(w - 6.0f * r, h - 3.0f * r, r * 0.55f), "Bremse"));
+                if (PlanetLanding.TouchOffer != null) _buttons.Add((B.Land, C(w - 2.7f * r, h - 6.4f * r, r * 0.7f), PlanetLanding.TouchOffer));
             }
             // obere Leiste rechts
             string[] labels = { "Menü", "Karte", "Kamera", "Auto", "Jäger", "Reise" };

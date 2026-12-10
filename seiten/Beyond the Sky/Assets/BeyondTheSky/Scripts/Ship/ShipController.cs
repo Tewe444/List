@@ -168,7 +168,7 @@ namespace BeyondTheSky
                 flightAssist = !flightAssist;
                 ShowMessage(flightAssist ? "Flugassistent an – Düsen fangen das Driften ab" : "Flugassistent aus – reine Trägheit, nichts wird abgefangen");
             }
-            if (kb.jKey.wasPressedThisFrame || Pad.Cruise) ToggleCruise();
+            if ((kb.jKey.wasPressedThisFrame || Pad.Cruise) && !PlanetLanding.Busy) ToggleCruise();
         }
 
         public void ToggleCruise()

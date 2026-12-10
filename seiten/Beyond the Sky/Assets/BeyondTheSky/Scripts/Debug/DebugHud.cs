@@ -28,7 +28,7 @@ namespace BeyondTheSky
         {
             if (GameUI.Blocking || GameUI.Cinematic) return;
             bool walking = crew != null && !crew.Seated;
-            bool flying = ship != null && (ship.controlsEnabled || walking);
+            bool flying = ship != null && (ship.controlsEnabled || walking || PlanetLanding.OnSurface);
             Transform f = flying ? ship.transform : flyCamera != null && flyCamera.enabled ? flyCamera.transform : focus;
             if (f == null) return;
 
@@ -69,6 +69,9 @@ namespace BeyondTheSky
             }
             // Andocken: Hinweis, sobald der Jäger nah genug an der Korvette ist
             PlayerFleet fleet = PlayerFleet.Instance;
+            if (PlanetLanding.HudOffer != null)
+                Hud.Label(new Rect(0, Screen.height - 170, Screen.width, 24), $"<color={Hud.AccentHex}>L</color>   {PlanetLanding.HudOffer}", Hud.Center);
+            if (PlanetLanding.Busy) return;
             if (fleet != null && fleet.Active == fleet.fighter && !fleet.FighterDocked)
             {
                 if (!fleet.Docking && fleet.DockDistance <= fleet.dockRange)
@@ -147,6 +150,7 @@ namespace BeyondTheSky
 
         private static string NearestPlanetLine(DVec3 w)
         {
+            if (PlanetLanding.OnSurface && PlanetLanding.Planet != null) return $"{PlanetLanding.Planet.name}  ·  Oberfläche";
             PlanetSystem ps = PlanetSystem.Instance;
             if (ps == null) return "";
             PlanetData p = ps.Nearest(w, out double dist);

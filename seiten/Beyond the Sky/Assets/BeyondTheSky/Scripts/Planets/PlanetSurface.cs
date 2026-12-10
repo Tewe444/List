@@ -1,0 +1,121 @@
+using UnityEngine;
+
+namespace BeyondTheSky
+{
+    /// <summary>
+    /// Gelände eines Planeten rund um den Landeplatz (0, 0, 0): Hügel aus Rauschen, Farben aus dem Planeten.
+    /// Das Gitter wird zum Rand hin gröber, und der Boden fällt nach außen ab (künstliche Krümmung),
+    /// damit der Rand hinter dem Horizont verschwindet.
+    /// </summary>
+    public static class PlanetSurface
+    {
+        public const float Extent = 12000f;       // halbe Kantenlänge (m)
+        public const float CurveRadius = 50000f;  // künstliche Krümmung
+        private const int Cells = 200;
+        private const float CenterShare = 0.12f;  // Anteil der linearen Verteilung (Mitte fein, Rand grob)
+
+        public struct Noise
+        {
+            public float ox, oz, relief, pad;
+        }
+
+        public static Noise MakeNoise(PlanetData p)
+        {
+            uint h = (uint)(p.name != null ? p.name.GetHashCode() : 0) ^ (uint)Mathf.RoundToInt(p.noiseOffset.x * 1000f);
+            var rng = new System.Random((int)h);
+            var n = new Noise
+            {
+                ox = (float)rng.NextDouble() * 400f + 50f,
+                oz = (float)rng.NextDouble() * 400f + 50f,
+                relief = Mathf.Clamp(p.relief, 0.5f, 1.8f),
+            };
+            n.pad = Raw(n, 0f, 0f);
+            return n;
+        }
+
+        private static float P(in Noise n, float x, float z) => Mathf.PerlinNoise(x + n.ox, z + n.oz);
+
+        private static float Raw(in Noise n, float x, float z)
+        {
+            float big = P(n, x / 2400f, z / 2400f) - 0.5f;
+            float mid = P(n, x / 700f + 17.3f, z / 700f - 3.1f) - 0.5f;
+            float ridge = 1f - Mathf.Abs(P(n, x / 1300f + 41f, z / 1300f - 9f) * 2f - 1f);
+            float small = P(n, x / 160f - 5f, z / 160f + 3f) - 0.5f;
+            float tiny = P(n, x / 38f + 2f, z / 38f + 11f) - 0.5f;
+            return (big * 260f + mid * 90f + ridge * ridge * 70f + small * 18f + tiny * 4f) * n.relief;
+        }
+
+        /// <summary>Bodenhöhe ohne Krümmung; der Landeplatz in der Mitte ist eben und liegt auf 0.</summary>
+        public static float Height(in Noise n, float x, float z)
+        {
+            float r = Mathf.Sqrt(x * x + z * z);
+            float pad = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(70f, 320f, r));
+            return Mathf.Lerp(n.pad, Raw(n, x, z), pad) - n.pad;
+        }
+
+        /// <summary>Bodenhöhe mit Krümmung (so wie das Gitter gebaut ist).</summary>
+        public static float Ground(in Noise n, float x, float z) => Height(n, x, z) - (x * x + z * z) / (2f * CurveRadius);
+
+        private static float Spread(float u) => Extent * (CenterShare * u + (1f - CenterShare) * u * u * u);
+
+        public static GameObject Build(PlanetData p, out Material material)
+        {
+            Noise n = MakeNoise(p);
+            const int N = Cells + 1;
+            var verts = new Vector3[N * N];
+            for (int j = 0; j < N; j++)
+            {
+                float z = Spread(-1f + 2f * j / Cells);
+                for (int i = 0; i < N; i++)
+                {
+                    float x = Spread(-1f + 2f * i / Cells);
+                    verts[j * N + i] = new Vector3(x, Ground(n, x, z), z);
+                }
+            }
+            var tris = new int[Cells * Cells * 6];
+            int t = 0;
+            for (int j = 0; j < Cells; j++)
+                for (int i = 0; i < Cells; i++)
+                {
+                    int a = j * N + i, b = a + 1, c = a + N, d = c + 1;
+                    tris[t++] = a; tris[t++] = c; tris[t++] = b;
+                    tris[t++] = b; tris[t++] = c; tris[t++] = d;
+                }
+            var mesh = new Mesh { name = "Oberfläche " + p.name };
+            mesh.vertices = verts;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            // Farben: Täler, Höhen und steile Hänge
+            Vector3[] normals = mesh.normals;
+            var cols = new Color[verts.Length];
+            Color low = p.colorB, high = p.colorA, rock = p.colorC * 0.75f;
+            bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
+            for (int k = 0; k < verts.Length; k++)
+            {
+                Vector3 v = verts[k];
+                float hgt = Height(n, v.x, v.z);
+                float slope = 1f - normals[k].y;
+                Color c = Color.Lerp(low, high, Mathf.InverseLerp(-140f, 180f, hgt));
+                c = Color.Lerp(c, rock, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.1f, 0.32f, slope)));
+                c *= 0.82f + 0.36f * P(n, v.x / 90f + 9f, v.z / 90f - 4f);
+                c.a = 1f;
+                cols[k] = linear ? c.linear : c;
+            }
+            mesh.colors = cols;
+
+            var go = new GameObject("Planetenoberfläche");
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            Shader sh = Shader.Find("BeyondTheSky/Terrain");
+            if (sh == null) Debug.LogWarning("[Beyond the Sky] Gelände-Shader fehlt");
+            material = new Material(sh != null ? sh : Shader.Find("Universal Render Pipeline/Lit"));
+            mr.sharedMaterial = material;
+            go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            return go;
+        }
+    }
+}

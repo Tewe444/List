@@ -27,6 +27,7 @@ namespace BeyondTheSky
 
         public void Engage()
         {
+            if (PlanetLanding.Busy) return;
             Active = true;
             Status = Target != null ? $"fliegt zu {Target.name}" : "hält Kurs";
         }

@@ -42,6 +42,7 @@ namespace BeyondTheSky
             Instance = this;
             if (GetComponent<TravelCutscene>() == null) gameObject.AddComponent<TravelCutscene>();
             if (GetComponent<TouchControls>() == null) gameObject.AddComponent<TouchControls>();
+            if (GetComponent<PlanetLanding>() == null) gameObject.AddComponent<PlanetLanding>();
         }
 
         private void OnEnable()
@@ -128,7 +129,7 @@ namespace BeyondTheSky
             }
             Keyboard kb = Keyboard.current;
             if (kb == null || Active == null || GameUI.Blocking || !(kb.nKey.wasPressedThisFrame || Pad.Switch)) return;
-            if (Docking || !Active.controlsEnabled) return; // beim Andocken, im Menü, beim Herumlaufen, freie Kamera
+            if (Docking || !Active.controlsEnabled || PlanetLanding.Busy) return; // beim Andocken, im Menü, beim Herumlaufen, freie Kamera
             Switch();
         }
 
