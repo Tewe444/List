@@ -164,37 +164,124 @@ namespace BeyondTheSky
             return B.None;
         }
 
+        // ---------- Aussehen ----------
+
+        private static Texture2D _disc, _ring, _glow;
+        private readonly Dictionary<B, float> _press = new Dictionary<B, float>();
+        private readonly Dictionary<B, float> _flash = new Dictionary<B, float>();
+        private float _idle;
+
+        /// <summary>Weiche, kantenglatte Kreis-Texturen (einmal erzeugt).</summary>
+        private static void MakeTextures()
+        {
+            if (_disc != null) return;
+            const int n = 256;
+            _disc = New(n); _ring = New(n); _glow = New(n);
+            float aa = 1.5f / (n * 0.5f);
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float d = new Vector2(x - n * 0.5f + 0.5f, y - n * 0.5f + 0.5f).magnitude / (n * 0.5f);
+                float disc = Mathf.Clamp01((1f - d) / aa);
+                float ring = Mathf.Clamp01((1f - d) / aa) * Mathf.Clamp01((d - 0.9f) / aa);
+                float glow = Mathf.Pow(Mathf.Clamp01(1f - d), 2.2f);
+                _disc.SetPixel(x, y, new Color(1f, 1f, 1f, disc));
+                _ring.SetPixel(x, y, new Color(1f, 1f, 1f, ring));
+                _glow.SetPixel(x, y, new Color(1f, 1f, 1f, glow));
+            }
+            _disc.Apply(); _ring.Apply(); _glow.Apply();
+        }
+
+        private static Texture2D New(int n) => new Texture2D(n, n, TextureFormat.RGBA32, false)
+            { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+
+        private static void Draw(Rect r, Texture2D t, Color c)
+        {
+            Color old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(r, t);
+            GUI.color = old;
+        }
+
+        private static Rect Scale(Rect r, float k)
+        {
+            Vector2 c = r.center;
+            return new Rect(c.x - r.width * k * 0.5f, c.y - r.height * k * 0.5f, r.width * k, r.height * k);
+        }
+
         private void OnGUI()
         {
             if (!Visible) return;
+            MakeTextures();
             if (_buttons.Count == 0) Layout();
+            float dt = Time.unscaledDeltaTime;
+            _idle += dt;
+            Color accent = Hud.Accent;
+
             foreach (var (b, r, label) in _buttons)
             {
-                bool on = Held.Contains(b) || (b == B.Gas && _gasLatch) || (b == B.Reverse && _reverseLatch);
-                Ring(r, on ? Hud.Accent : new Color(1f, 1f, 1f, 0.35f), on ? 0.35f : 0.18f);
-                var st = new GUIStyle(Hud.CenterSmall) { fontSize = Mathf.RoundToInt(Mathf.Clamp(r.width * 0.2f, 11f, 16f)) };
-                GUI.Label(r, label, st);
+                bool held = Held.Contains(b);
+                bool latched = (b == B.Gas && _gasLatch) || (b == B.Reverse && _reverseLatch);
+                if (Tapped.Contains(b)) { _flash[b] = 1f; Haptics.Tap(b == B.Fire ? 12 : 18); }
+                _press.TryGetValue(b, out float pr);
+                pr = Mathf.MoveTowards(pr, held ? 1f : 0f, dt * 12f);
+                _press[b] = pr;
+                _flash.TryGetValue(b, out float fl);
+                fl = Mathf.Max(0f, fl - dt * 3f);
+                _flash[b] = fl;
+
+                bool main = b == B.Fire || b == B.Interact;
+                Color tint = latched || (held && b != B.Menu && b != B.Map) ? accent : Color.white;
+                Rect rr = Scale(r, 1f - 0.08f * pr);
+
+                // Leuchten beim Drücken / Einrasten, Welle beim Tippen
+                if (pr > 0f || latched) Draw(Scale(rr, 1.7f), _glow, new Color(tint.r, tint.g, tint.b, 0.35f * Mathf.Max(pr, latched ? 0.7f : 0f)));
+                if (fl > 0f) Draw(Scale(r, 1f + (1f - fl) * 0.6f), _ring, new Color(tint.r, tint.g, tint.b, fl * 0.6f));
+
+                // Glasscheibe, Rand, innerer Kern
+                Draw(rr, _disc, new Color(0.05f, 0.07f, 0.1f, 0.42f + 0.2f * pr));
+                Draw(rr, _ring, new Color(tint.r, tint.g, tint.b, latched ? 0.95f : 0.35f + 0.5f * pr));
+                if (main) Draw(Scale(rr, 0.78f), _ring, new Color(tint.r, tint.g, tint.b, 0.18f + 0.3f * pr));
+                if (latched) Draw(new Rect(rr.center.x - 3f, rr.yMax - rr.height * 0.22f, 6f, 6f), _disc, accent);
+
+                int size = Mathf.RoundToInt(Mathf.Clamp(rr.width * (main ? 0.2f : 0.22f), 11f, 18f));
+                var st = new GUIStyle(Hud.CenterSmall) { fontSize = size };
+                st.normal.textColor = latched || pr > 0.5f ? new Color(1f, 0.93f, 0.8f) : new Color(0.9f, 0.93f, 0.97f, 0.85f);
+                GUI.Label(rr, label, st);
             }
+
+            float rad = Radius * 1.4f;
             if (_stickActive)
             {
-                float rad = Radius * 1.4f;
-                Ring(new Rect(_stickOrigin.x - rad, _stickOrigin.y - rad, rad * 2f, rad * 2f), new Color(1f, 1f, 1f, 0.3f), 0.08f);
-                Vector2 k = _stickOrigin + Vector2.ClampMagnitude(_stickPos - _stickOrigin, rad);
-                float kr = Radius * 0.45f;
-                Ring(new Rect(k.x - kr, k.y - kr, kr * 2f, kr * 2f), new Color(1f, 1f, 1f, 0.6f), 0.3f);
+                Vector2 o = _stickOrigin, delta = Vector2.ClampMagnitude(_stickPos - _stickOrigin, rad);
+                var baseR = new Rect(o.x - rad, o.y - rad, rad * 2f, rad * 2f);
+                Draw(baseR, _disc, new Color(0.05f, 0.07f, 0.1f, 0.35f));
+                Draw(baseR, _ring, new Color(1f, 1f, 1f, 0.3f));
+                Draw(Scale(baseR, 0.5f), _ring, new Color(1f, 1f, 1f, 0.1f));
+                // Richtungsleuchten am Rand
+                float k = delta.magnitude / rad;
+                if (k > 0.05f)
+                {
+                    Vector2 edge = o + delta.normalized * rad * 0.92f;
+                    Draw(new Rect(edge.x - rad * 0.45f, edge.y - rad * 0.45f, rad * 0.9f, rad * 0.9f), _glow, new Color(accent.r, accent.g, accent.b, 0.55f * k));
+                }
+                float kr = Radius * 0.55f;
+                Vector2 kp = o + delta;
+                var knob = new Rect(kp.x - kr, kp.y - kr, kr * 2f, kr * 2f);
+                Draw(Scale(knob, 1.6f), _glow, new Color(1f, 1f, 1f, 0.15f + 0.2f * k));
+                Draw(knob, _disc, new Color(0.85f, 0.9f, 0.97f, 0.55f + 0.25f * k));
+                Draw(Scale(knob, 0.55f), _disc, new Color(1f, 1f, 1f, 0.35f));
             }
-        }
-
-        /// <summary>Runder Knopf: halbtransparente Scheibe (Punkt-Textur) mit hellem Rand.</summary>
-        private static void Ring(Rect r, Color edge, float fill)
-        {
-            Color old = GUI.color;
-            GUI.color = new Color(edge.r, edge.g, edge.b, edge.a * 0.9f);
-            GUI.DrawTexture(r, GameUI.Dot);
-            float i = Mathf.Max(2f, r.width * 0.04f);
-            GUI.color = new Color(0.03f, 0.04f, 0.06f, 1f - fill);
-            GUI.DrawTexture(new Rect(r.x + i, r.y + i, r.width - 2f * i, r.height - 2f * i), GameUI.Dot);
-            GUI.color = old;
+            else if (!GameUI.Blocking && !GameUI.Cinematic)
+            {
+                // Hinweis, wo der Daumen hin kann: atmender Geister-Joystick
+                float a = 0.12f + 0.06f * Mathf.Sin(_idle * 2.2f);
+                Vector2 o = new Vector2(rad * 1.5f, Screen.height - rad * 1.6f);
+                var ghost = new Rect(o.x - rad, o.y - rad, rad * 2f, rad * 2f);
+                Draw(ghost, _ring, new Color(1f, 1f, 1f, a));
+                Draw(Scale(ghost, 0.4f), _disc, new Color(1f, 1f, 1f, a * 0.8f));
+                GUI.Label(new Rect(o.x - rad, o.y + rad + 4f, rad * 2f, 18f), Walking ? "laufen" : "lenken", Hud.CenterSmall);
+            }
         }
     }
 }
