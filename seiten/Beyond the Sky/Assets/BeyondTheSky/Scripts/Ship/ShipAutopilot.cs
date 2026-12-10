@@ -23,7 +23,8 @@ namespace BeyondTheSky
         private float _retryCruiseAt;
         private float _clock; // eigene Uhr (läuft auch in Editor-Tests)
 
-        public double ArrivalAltitude(PlanetData p) => p.radius * arrivalRadiusFactor + 2_000_000.0;
+        // Nah heran (Planet füllt das Bild, Landen sofort möglich): 40 km plus 2 % des Radius
+        public double ArrivalAltitude(PlanetData p) => p.radius * 0.02 + 40_000.0;
 
         public void Engage()
         {
