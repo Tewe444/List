@@ -69,10 +69,47 @@ namespace BeyondTheSky
             if (skyboxMaterial != null)
             {
                 _sky = new Material(skyboxMaterial) { name = "SpaceSkybox (Seed)" };
+#if UNITY_WEBGL && !UNITY_EDITOR
+                if (Application.isPlaying) MakeDome(); else RenderSettings.skybox = _sky;
+#else
                 RenderSettings.skybox = _sky;
+#endif
             }
             ApplySeed(UniverseConfig.Seed);
             UpdateEarth();
+        }
+
+        /// <summary>
+        /// Browser: Unitys Skybox liegt bei der Planeten-Kamera (Sichtweite 1 Mio.) so weit draußen,
+        /// dass WebGL die meisten Würfelseiten wegschneidet. Stattdessen eine Kugel um die Kamera,
+        /// die zuerst und ohne Tiefentest gezeichnet wird; Planeten malen danach darüber.
+        /// </summary>
+        private void MakeDome()
+        {
+            RenderSettings.skybox = null;
+            Camera cam = null;
+            foreach (Camera c in Camera.allCameras) if (c.name == "Scaled Space Camera") cam = c;
+            if (cam == null) cam = Camera.main;
+            if (cam == null) return;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Color.black;
+            _sky.SetFloat("_Dome", 1f);
+            _sky.SetFloat("_ZTest", (float)UnityEngine.Rendering.CompareFunction.Always);
+            _sky.renderQueue = 1000;
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "Himmelskugel";
+            Destroy(go.GetComponent<Collider>());
+            go.layer = cam.gameObject.layer;
+            int scaled = PlanetSystem.ScaledLayer;
+            if ((cam.cullingMask & (1 << go.layer)) == 0) go.layer = scaled;
+            go.transform.SetParent(cam.transform, false);
+            go.transform.localScale = Vector3.one * 200f; // weit hinter der Nahgrenze (1), weit vor der Ferngrenze
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = _sky;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            // nie wegsortieren: die Planeten-Kamera stellt ihre Nahgrenze bis 500, die Kugel läge sonst "vor" dem Bild
+            r.localBounds = new Bounds(Vector3.zero, Vector3.one * 50000f);
         }
 
         /// <summary>Würfelt Sonne, Erde, Milchstraße und Nebelfarben aus dem Seed.</summary>

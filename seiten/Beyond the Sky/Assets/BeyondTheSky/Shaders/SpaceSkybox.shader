@@ -20,6 +20,8 @@ Shader "BeyondTheSky/SpaceSkybox"
         _GalacticCenter ("Galaktisches Zentrum", Vector) = (0.9, -0.2, 0.3, 0)
         _SeedOffset ("Seed-Versatz", Vector) = (0, 0, 0, 0)
         _SeedHash ("Seed-Hash", Integer) = 0
+        [HideInInspector] _Dome ("Als Himmelskugel (Browser)", Float) = 0
+        [HideInInspector] _ZTest ("ZTest", Float) = 4
     }
 
     SubShader
@@ -27,6 +29,7 @@ Shader "BeyondTheSky/SpaceSkybox"
         Tags { "Queue" = "Background" "RenderType" = "Background" "PreviewType" = "Skybox" "RenderPipeline" = "UniversalPipeline" }
         Cull Off
         ZWrite Off
+        ZTest [_ZTest]
 
         Pass
         {
@@ -50,6 +53,7 @@ Shader "BeyondTheSky/SpaceSkybox"
             float4 _GalacticCenter;
             float4 _SeedOffset;
             int _SeedHash;
+            float _Dome;
             float4x4 _EarthRotation;  // Welt → Erdoberfläche (dreht sich)
             float4x4 _CloudRotation;  // Welt → Wolkenschicht (dreht sich etwas schneller)
 
@@ -64,13 +68,21 @@ Shader "BeyondTheSky/SpaceSkybox"
             {
                 Varyings o;
                 o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                if (_Dome > 0.5)
+                {
+                    // Himmelskugel um die Kamera (Browser): Richtung aus der Weltlage, keine Tiefen-Tricks
+                    o.dir = TransformObjectToWorld(v.positionOS.xyz) - _WorldSpaceCameraPos;
+                    // mittlere Tiefe: nie von Nah-/Fernebene abgeschnitten (die Planeten-Kamera verstellt ihre Nahgrenze bis 500)
+                    o.positionCS.z = o.positionCS.w * 0.5;
+                    return o;
+                }
                 // Himmel immer ganz nach hinten legen, sonst verdeckt er bei riesigen
                 // Sichtweiten (Planeten-Kamera) die Ränder weit entfernter Objekte
                 #if UNITY_REVERSED_Z
                     o.positionCS.z = o.positionCS.w * 1e-7;
-                #else
-                    o.positionCS.z = o.positionCS.w * 0.99999; // OpenGL/Browser: 1e-7 rundet weg, dann fehlen Würfelseiten
                 #endif
+                // OpenGL/Browser: nicht verschieben. Sonst liegt die Schnittkante bei w = 0 und
+                // der Browser (ANGLE) wirft alle Würfelseiten weg, die hinter die Kamera reichen.
                 o.dir = v.positionOS.xyz;
                 return o;
             }
@@ -139,27 +151,30 @@ Shader "BeyondTheSky/SpaceSkybox"
             // ---------- Sterne ----------
             // Richtung → Würfelseite mit winkeltreuer Verzerrung, damit Sterne überall gleich dicht sind.
 
-            void FaceCoords(float3 d, out int face, out float2 w)
+            // Ohne int-Seitennummer in Verzweigungen: der Browser-Shaderübersetzer (ANGLE) ordnete sonst
+            // alle Seiten der +X-Seite zu, Sterne gab es nur in einem Viereck.
+            float FaceCoords(float3 d, out float2 w)
             {
                 float3 a = abs(d);
+                float face;
                 float2 uv;
-                if (a.x >= a.y && a.x >= a.z) { face = d.x > 0 ? 0 : 1; uv = d.yz / a.x; }
-                else if (a.y >= a.z)          { face = d.y > 0 ? 2 : 3; uv = d.xz / a.y; }
-                else                          { face = d.z > 0 ? 4 : 5; uv = d.xy / a.z; }
+                if (a.x >= a.y && a.x >= a.z) { face = d.x > 0.0 ? 0.0 : 1.0; uv = d.yz / a.x; }
+                else if (a.y >= a.z)          { face = d.y > 0.0 ? 2.0 : 3.0; uv = d.xz / a.y; }
+                else                          { face = d.z > 0.0 ? 4.0 : 5.0; uv = d.xy / a.z; }
                 w = atan(uv) * (4.0 / PI);
+                return face;
             }
 
-            float3 FaceToDir(int face, float2 w)
+            // Richtung zu einem Punkt auf derselben Würfelseite wie d
+            float3 FaceToDir(float3 d, float2 w)
             {
                 float2 uv = tan(w * (PI / 4.0));
-                float3 d;
-                if (face == 0)      d = float3( 1, uv.x, uv.y);
-                else if (face == 1) d = float3(-1, uv.x, uv.y);
-                else if (face == 2) d = float3(uv.x,  1, uv.y);
-                else if (face == 3) d = float3(uv.x, -1, uv.y);
-                else if (face == 4) d = float3(uv.x, uv.y,  1);
-                else                d = float3(uv.x, uv.y, -1);
-                return normalize(d);
+                float3 a = abs(d);
+                float3 r;
+                if (a.x >= a.y && a.x >= a.z) r = float3(d.x > 0.0 ? 1.0 : -1.0, uv.x, uv.y);
+                else if (a.y >= a.z)          r = float3(uv.x, d.y > 0.0 ? 1.0 : -1.0, uv.y);
+                else                          r = float3(uv.x, uv.y, d.z > 0.0 ? 1.0 : -1.0);
+                return normalize(r);
             }
 
             float3 StarColor(float t)
@@ -175,8 +190,8 @@ Shader "BeyondTheSky/SpaceSkybox"
 
             float3 StarLayer(float3 d, float cells, float probability, float brightness, int layer, float pixelAngle)
             {
-                int face; float2 w;
-                FaceCoords(d, face, w);
+                float2 w;
+                int face = (int)(FaceCoords(d, w) + 0.5);
                 float2 g = (w * 0.5 + 0.5) * cells;
                 float2 cell = floor(g);
                 int3 key = int3((int)cell.x, (int)cell.y, face * 16 + layer);
@@ -184,7 +199,7 @@ Shader "BeyondTheSky/SpaceSkybox"
                 if (h.z > probability) return 0;
 
                 float2 starW = (cell + 0.2 + 0.6 * h.xy) / cells * 2.0 - 1.0;
-                float3 sd = FaceToDir(face, starW);
+                float3 sd = FaceToDir(d, starW);
                 float dist = length(d - sd);
 
                 float3 h2 = Hash33u(key + int3(7, 3, 101));
