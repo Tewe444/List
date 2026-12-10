@@ -28,7 +28,7 @@ namespace BeyondTheSky
             ShipController ship = fleet != null ? fleet.Active : null;
             ShipAutopilot ap = ship != null ? ship.GetComponent<ShipAutopilot>() : null;
             var crew = ship != null ? ship.GetComponent<ShipCrew>() : null;
-            bool travelling = ship != null && ap != null && ap.Active && ap.Target != null && ship.enabled
+            bool travelling = GameSettings.TravelCutscene && ship != null && ap != null && ap.Active && ap.Target != null && ship.enabled
                               && ship.Cruise == ShipController.CruiseState.Active && (crew == null || !crew.enabled || crew.Seated)
                               && !GameUI.Blocking && !fleet.Docking;
             if (ap != null && ap.Target != _skippedTarget && !(ap.Active)) _skippedTarget = null;

@@ -175,7 +175,11 @@ namespace BeyondTheSky
             GameSettings.Effects = Slider(ref y, x, w, "Effekte", GameSettings.Effects, 0f, 1f, $"{GameSettings.Effects:P0}");
             GameSettings.Mouse = Slider(ref y, x, w, "Maus-Empfindlichkeit", GameSettings.Mouse, 0.25f, 3f, $"{GameSettings.Mouse:F2}×");
             GameSettings.Apply();
-            y += 10f;
+            GUI.Label(new Rect(x, y, 200, 34), "Reise-Zwischensequenz", _label);
+            GUI.Label(new Rect(x, y + 22, 260, 20), $"<size=12><color={Hud.FaintHex}>Autopilot + Reiseantrieb, Zeitraffer ×1000</color></size>", _label);
+            if (Btn(new Rect(x + 290, y + 4, w - 290, 34), GameSettings.TravelCutscene ? $"<color={Hud.AccentHex}>An</color>" : "Aus", _button))
+                GameSettings.TravelCutscene = !GameSettings.TravelCutscene;
+            y += 58f;
             if (Btn(new Rect(x, y, w, 46), "Zurück", _button)) ShowSettings(false);
         }
 
