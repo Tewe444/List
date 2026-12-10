@@ -16,3 +16,7 @@
 .vs/
 .vscode/
 /[Bb]uilds/
+
+# Rover-Modell (Sketchfab Standard-Lizenz): nur im fertigen Spiel, nicht als Datei im öffentlichen Repo
+/Assets/BeyondTheSky/Resources/Rover/
+/Assets/BeyondTheSky/Resources/Rover.meta

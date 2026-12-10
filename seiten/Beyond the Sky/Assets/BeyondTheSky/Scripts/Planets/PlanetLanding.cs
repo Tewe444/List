@@ -34,6 +34,8 @@ namespace BeyondTheSky
         /// <summary>Spieler läuft zu Fuß auf der Oberfläche.</summary>
         public static bool Walking => _walker != null;
         private static SurfaceWalker _walker;
+        private Rover _rover;
+        public float roverRange = 5.5f;
         private float _nearClip;
         public float boardRange = 16f;
 
@@ -148,6 +150,13 @@ namespace BeyondTheSky
                         if (press) { CanExit = false; BeginLeave(); }
                         else if (use) ExitShip();
                     }
+                    else if (_rover != null && _rover.Driving)
+                    {
+                        CanExit = false;
+                        TouchOffer = null;
+                        HudOffer = GameUI.Blocking ? null : $"{_rover.SpeedKmh:0} km/h        {Key("F")}Aussteigen        {Key("R")}Aufrichten";
+                        if (use) LeaveRover();
+                    }
                     else
                     {
                         CanExit = false;
@@ -155,8 +164,9 @@ namespace BeyondTheSky
                         Vector3 d = _walker.transform.position - _ship.transform.position;
                         d.y = 0f;
                         bool near = d.magnitude <= boardRange + _ship.hullHalfLength * 0.5f;
-                        HudOffer = near && !GameUI.Blocking ? $"{Key("F")}Einsteigen" : null;
-                        if (near && use) BoardShip();
+                        bool nearRover = _rover != null && Vector3.Distance(_walker.transform.position, _rover.transform.position) <= roverRange;
+                        HudOffer = GameUI.Blocking ? null : nearRover ? $"{Key("F")}Rover fahren" : near ? $"{Key("F")}Einsteigen" : null;
+                        if (use) { if (nearRover) EnterRover(); else if (near) BoardShip(); }
                     }
                     break;
                 }
@@ -446,7 +456,8 @@ namespace BeyondTheSky
             GameUI.Cinematic = false;
             var fleet = PlayerFleet.Instance;
             if (fleet != null && fleet.shipCamera != null) { fleet.shipCamera.enabled = true; fleet.shipCamera.Snap(); }
-            _ship.ShowMessage($"Gelandet auf {Planet.name}");
+            SpawnRover();
+            _ship.ShowMessage(_rover != null ? $"Gelandet auf {Planet.name} · Rover ausgeladen" : $"Gelandet auf {Planet.name}");
         }
 
         private void Park()
@@ -483,6 +494,7 @@ namespace BeyondTheSky
         private void RestoreSpace()
         {
             if (_walker != null) BoardShip();
+            if (_rover != null) { Destroy(_rover.gameObject); _rover = null; }
             if (_surface != null)
             {
                 var mf = _surface.GetComponent<MeshFilter>();
@@ -558,13 +570,41 @@ namespace BeyondTheSky
             if (fleet != null && fleet.shipCamera != null) fleet.shipCamera.enabled = false;
             _nearClip = cam.nearClipPlane;
             cam.nearClipPlane = 0.05f;
-            float yaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(-s.right, Vector3.up)).eulerAngles.y + 50f;
+            float yaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(s.right, Vector3.up)).eulerAngles.y - 24f; // Blick nach draußen, zum Rover
             _walker = SurfaceWalker.Create(feet, yaw, g, cam);
             _ship.ShowMessage(g < 3f ? "Ausgestiegen · geringe Schwerkraft" : "Ausgestiegen");
         }
 
+        private void EnterRover()
+        {
+            if (_rover == null || _walker == null) return;
+            _walker.gameObject.SetActive(false);
+            _rover.Enter(MainCam());
+        }
+
+        private void LeaveRover()
+        {
+            if (_rover == null || _walker == null) return;
+            _rover.Exit();
+            Vector3 p = _rover.ExitPoint();
+            _walker.respawn = p;
+            _walker.transform.SetPositionAndRotation(p, Quaternion.Euler(0f, _rover.transform.eulerAngles.y, 0f));
+            _walker.gameObject.SetActive(true);
+        }
+
+        private void SpawnRover()
+        {
+            if (_rover != null || _ship == null) return;
+            Transform s = _ship.transform;
+            Vector3 p = s.position + s.right * (_ship.hullRadius * 2f + 14f) + s.forward * 5f; // auf der Ausstiegsseite
+            if (Physics.Raycast(p + Vector3.up * 300f, Vector3.down, out RaycastHit hit, 1000f, 1, QueryTriggerInteraction.Ignore)) p = hit.point;
+            float g = Mathf.Clamp((float)(Planet.radius / 6_371_000.0) * 9.81f, 1.6f, 14f);
+            _rover = Rover.Spawn(p + Vector3.up * 0.4f, Quaternion.LookRotation(Vector3.ProjectOnPlane(s.forward, Vector3.up)), g);
+        }
+
         private void BoardShip()
         {
+            if (_rover != null && _rover.Driving) _rover.Exit();
             if (_walker != null) Destroy(_walker.gameObject);
             _walker = null;
             Cursor.lockState = CursorLockMode.None;
