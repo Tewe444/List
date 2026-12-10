@@ -70,7 +70,7 @@ namespace BeyondTheSky
             // Andocken: Hinweis, sobald der Jäger nah genug an der Korvette ist
             PlayerFleet fleet = PlayerFleet.Instance;
             if (PlanetLanding.HudOffer != null)
-                Hud.Label(new Rect(0, Screen.height - 170, Screen.width, 24), $"<color={Hud.AccentHex}>L</color>   {PlanetLanding.HudOffer}", Hud.Center);
+                Hud.Label(new Rect(0, Screen.height - 170, Screen.width, 24), PlanetLanding.HudOffer, Hud.Center);
             if (PlanetLanding.Busy) return;
             if (fleet != null && fleet.Active == fleet.fighter && !fleet.FighterDocked)
             {

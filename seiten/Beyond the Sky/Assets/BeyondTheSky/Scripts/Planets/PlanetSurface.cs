@@ -11,8 +11,8 @@ namespace BeyondTheSky
     {
         public const float Extent = 12000f;       // halbe Kantenlänge (m)
         public const float CurveRadius = 50000f;  // künstliche Krümmung
-        private const int Cells = 200;
-        private const float CenterShare = 0.12f;  // Anteil der linearen Verteilung (Mitte fein, Rand grob)
+        private const int Cells = 254;            // 255² Eckpunkte passen gerade in 16-Bit-Indizes
+        private const float CenterShare = 0.05f;  // Mitte ca. 5 m fein, Rand grob  // Anteil der linearen Verteilung (Mitte fein, Rand grob)
 
         public struct Noise
         {
@@ -42,14 +42,15 @@ namespace BeyondTheSky
             float ridge = 1f - Mathf.Abs(P(n, x / 1300f + 41f, z / 1300f - 9f) * 2f - 1f);
             float small = P(n, x / 160f - 5f, z / 160f + 3f) - 0.5f;
             float tiny = P(n, x / 38f + 2f, z / 38f + 11f) - 0.5f;
-            return (big * 260f + mid * 90f + ridge * ridge * 70f + small * 18f + tiny * 4f) * n.relief;
+            float rough = 1f - Mathf.Abs(P(n, x / 22f - 7f, z / 22f + 5f) * 2f - 1f);   // kantige Buckel
+            return (big * 260f + mid * 90f + ridge * ridge * 70f + small * 18f + tiny * 5f + rough * rough * 2.2f) * n.relief;
         }
 
         /// <summary>Bodenhöhe ohne Krümmung; der Landeplatz in der Mitte ist eben und liegt auf 0.</summary>
         public static float Height(in Noise n, float x, float z)
         {
             float r = Mathf.Sqrt(x * x + z * z);
-            float pad = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(70f, 320f, r));
+            float pad = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(40f, 170f, r));
             return Mathf.Lerp(n.pad, Raw(n, x, z), pad) - n.pad;
         }
 
@@ -115,7 +116,40 @@ namespace BeyondTheSky
             material = new Material(sh != null ? sh : Shader.Find("Universal Render Pipeline/Lit"));
             mr.sharedMaterial = material;
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            ScatterRocks(go.transform, p, n);
             return go;
+        }
+
+        /// <summary>Felsbrocken aus den Asteroiden-Formen: viele kleine, einige große.</summary>
+        private static void ScatterRocks(Transform parent, PlanetData p, in Noise n)
+        {
+            AsteroidLibrary lib = UniverseStreamer.Instance != null ? UniverseStreamer.Instance.Library : null;
+            if (lib == null || lib.MeshCount == 0 || lib.MaterialCount == 0) return;
+            var rng = new System.Random((int)(n.ox * 1000f) ^ (int)(n.oz * 7919f));
+            float R() => (float)rng.NextDouble();
+            var root = new GameObject("Felsen").transform;
+            root.SetParent(parent, false);
+            const int count = 900;
+            for (int i = 0; i < count; i++)
+            {
+                bool big = i < 14;
+                float dist = big ? Mathf.Lerp(150f, 2500f, R()) : 30f + Mathf.Pow(R(), 1.7f) * 2600f; // dichter in der Nähe
+                if (dist < 45f) continue; // Landeplatz frei lassen
+                float ang = R() * Mathf.PI * 2f;
+                float x = Mathf.Cos(ang) * dist, z = Mathf.Sin(ang) * dist;
+                // kleine Steine gern in Gruppen um größere Buckel
+                float size = big ? Mathf.Lerp(8f, 22f, R()) : 0.35f + 5.5f * R() * R() * R();
+                var go = new GameObject("Fels");
+                go.transform.SetParent(root, false);
+                go.transform.localPosition = new Vector3(x, Ground(n, x, z) - size * 0.28f, z);
+                go.transform.localRotation = Quaternion.Euler(R() * 360f, R() * 360f, R() * 360f);
+                go.transform.localScale = new Vector3(size * Mathf.Lerp(0.8f, 1.3f, R()), size * Mathf.Lerp(0.55f, 0.95f, R()), size * Mathf.Lerp(0.8f, 1.3f, R()));
+                go.AddComponent<MeshFilter>().sharedMesh = lib.meshes[rng.Next(lib.MeshCount)];
+                var mr = go.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = lib.materials[rng.Next(lib.MaterialCount)];
+                mr.shadowCastingMode = size > 2f ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (size > 0.9f) go.AddComponent<SphereCollider>().radius = 0.85f;
+            }
         }
     }
 }

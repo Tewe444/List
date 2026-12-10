@@ -29,6 +29,13 @@ namespace BeyondTheSky
         public static string HudOffer { get; private set; }
         /// <summary>Kurzer Text für den Touch-Knopf, sonst null.</summary>
         public static string TouchOffer { get; private set; }
+        /// <summary>Gelandet und im Schiff: Aussteigen möglich (Touch-Knopf).</summary>
+        public static bool CanExit { get; private set; }
+        /// <summary>Spieler läuft zu Fuß auf der Oberfläche.</summary>
+        public static bool Walking => _walker != null;
+        private static SurfaceWalker _walker;
+        private float _nearClip;
+        public float boardRange = 16f;
 
         private Phase _phase;
         private float _t;
@@ -79,6 +86,8 @@ namespace BeyondTheSky
             Busy = OnSurface = false;
             Planet = null;
             HudOffer = TouchOffer = null;
+            CanExit = false;
+            _walker = null;
         }
 
         private void OnDestroy()
@@ -122,19 +131,38 @@ namespace BeyondTheSky
                 case Phase.None:
                 {
                     PlanetData p = Landable();
-                    HudOffer = p != null ? $"Landen auf {p.name}" : null;
+                    HudOffer = p != null ? $"{Key("L")}Landen auf {p.name}" : null;
                     TouchOffer = p != null ? "Landen" : null;
                     if (p != null && press) BeginEntry(p);
                     break;
                 }
                 case Phase.Landed:
-                    HudOffer = GameUI.Blocking ? null : "Starten";
-                    TouchOffer = "Starten";
+                {
                     Park();
-                    if (press) BeginLeave();
+                    bool use = !GameUI.Blocking && ((kb != null && kb.fKey.wasPressedThisFrame) || Pad.Interact);
+                    if (_walker == null)
+                    {
+                        CanExit = true;
+                        HudOffer = GameUI.Blocking ? null : $"{Key("L")}Starten        {Key("F")}Aussteigen";
+                        TouchOffer = "Starten";
+                        if (press) { CanExit = false; BeginLeave(); }
+                        else if (use) ExitShip();
+                    }
+                    else
+                    {
+                        CanExit = false;
+                        TouchOffer = null;
+                        Vector3 d = _walker.transform.position - _ship.transform.position;
+                        d.y = 0f;
+                        bool near = d.magnitude <= boardRange + _ship.hullHalfLength * 0.5f;
+                        HudOffer = near && !GameUI.Blocking ? $"{Key("F")}Einsteigen" : null;
+                        if (near && use) BoardShip();
+                    }
                     break;
+                }
                 default:
                     HudOffer = TouchOffer = null;
+                    CanExit = false;
                     if (_ship == null) { Abort(); return; }
                     _t += dt;
                     bool skip = kb != null && kb.spaceKey.wasPressedThisFrame;
@@ -454,6 +482,7 @@ namespace BeyondTheSky
 
         private void RestoreSpace()
         {
+            if (_walker != null) BoardShip();
             if (_surface != null)
             {
                 var mf = _surface.GetComponent<MeshFilter>();
@@ -509,6 +538,40 @@ namespace BeyondTheSky
         {
             if (OnSurface) RestoreSpace(); else ResumeSpace();
             End();
+        }
+
+        // ---------- Aussteigen und Einsteigen ----------
+
+        private static string Key(string k) => $"<color={Hud.AccentHex}>{k}</color>   ";
+
+        private void ExitShip()
+        {
+            Camera cam = MainCam();
+            if (cam == null || _ship == null) return;
+            Transform s = _ship.transform;
+            Vector3 side = s.position + s.right * (_ship.hullRadius * 1.8f + 4f);
+            Vector3 feet = side;
+            if (Physics.Raycast(side + Vector3.up * 300f, Vector3.down, out RaycastHit hit, 1000f, 1, QueryTriggerInteraction.Ignore))
+                feet = hit.point + Vector3.up * 0.05f;
+            float g = Mathf.Clamp((float)(Planet.radius / 6_371_000.0) * 9.81f, 1.6f, 14f);
+            var fleet = PlayerFleet.Instance;
+            if (fleet != null && fleet.shipCamera != null) fleet.shipCamera.enabled = false;
+            _nearClip = cam.nearClipPlane;
+            cam.nearClipPlane = 0.05f;
+            float yaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(-s.right, Vector3.up)).eulerAngles.y + 50f;
+            _walker = SurfaceWalker.Create(feet, yaw, g, cam);
+            _ship.ShowMessage(g < 3f ? "Ausgestiegen · geringe Schwerkraft" : "Ausgestiegen");
+        }
+
+        private void BoardShip()
+        {
+            if (_walker != null) Destroy(_walker.gameObject);
+            _walker = null;
+            Cursor.lockState = CursorLockMode.None;
+            Camera cam = MainCam();
+            if (cam != null && _nearClip > 0f) cam.nearClipPlane = _nearClip;
+            var fleet = PlayerFleet.Instance;
+            if (fleet != null && fleet.shipCamera != null) { fleet.shipCamera.enabled = true; fleet.shipCamera.Snap(); }
         }
 
         // ---------- Weltraum anhalten ----------

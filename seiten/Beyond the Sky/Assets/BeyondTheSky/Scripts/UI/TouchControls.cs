@@ -47,7 +47,7 @@ namespace BeyondTheSky
             {
                 var fleet = PlayerFleet.Instance;
                 var crew = fleet != null && fleet.Active == fleet.carrier ? fleet.carrier.GetComponent<ShipCrew>() : null;
-                return crew != null && crew.enabled && !crew.Seated;
+                return (crew != null && crew.enabled && !crew.Seated) || PlanetLanding.Walking;
             }
         }
 
@@ -148,6 +148,7 @@ namespace BeyondTheSky
                 _buttons.Add((B.Reverse, C(w - 6.2f * r, h - 1.1f * r, r * 0.55f), "Zurück"));
                 _buttons.Add((B.Brake, C(w - 6.0f * r, h - 3.0f * r, r * 0.55f), "Bremse"));
                 if (PlanetLanding.TouchOffer != null) _buttons.Add((B.Land, C(w - 2.7f * r, h - 6.4f * r, r * 0.7f), PlanetLanding.TouchOffer));
+                if (PlanetLanding.CanExit) _buttons.Add((B.Interact, C(w - 4.6f * r, h - 6.0f * r, r * 0.6f), "Aussteigen"));
             }
             // obere Leiste rechts
             string[] labels = { "Menü", "Karte", "Kamera", "Auto", "Jäger", "Reise" };

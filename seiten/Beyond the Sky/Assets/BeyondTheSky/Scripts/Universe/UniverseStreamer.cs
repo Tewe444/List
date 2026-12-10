@@ -26,6 +26,7 @@ namespace BeyondTheSky
         public int AsteroidCount { get; private set; }
 
         public void SetFocus(Transform focus) => _focus = focus;
+        public AsteroidLibrary Library => _library;
 
         public static UniverseStreamer Instance { get; private set; }
         private readonly HashSet<long> _destroyed = new HashSet<long>();
