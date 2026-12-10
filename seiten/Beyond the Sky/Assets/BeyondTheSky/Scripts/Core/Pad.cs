@@ -24,25 +24,26 @@ namespace BeyondTheSky
             return v / m * Mathf.Clamp01((m - DeadZone) / (1f - DeadZone));
         }
 
-        public static Vector2 LeftStick => G != null ? Stick(G.leftStick.ReadValue()) : Vector2.zero;
-        public static Vector2 RightStick => G != null ? Stick(G.rightStick.ReadValue()) : Vector2.zero;
+        public static Vector2 LeftStick => Vector2.ClampMagnitude((G != null ? Stick(G.leftStick.ReadValue()) : Vector2.zero) + TouchControls.Steer, 1f);
+        /// <summary>Rechter Stick; per Touch: Gas/Zurück-Knopf (y) bzw. Umsehen beim Laufen.</summary>
+        public static Vector2 RightStick => (G != null ? Stick(G.rightStick.ReadValue()) : Vector2.zero) + new Vector2(0f, TouchControls.Throttle) + TouchControls.Look;
 
-        public static bool Fire => G != null && G.rightTrigger.ReadValue() > 0.4f;
-        public static bool Missile => G != null && G.leftTrigger.ReadValue() > 0.4f;
+        public static bool Fire => (G != null && G.rightTrigger.ReadValue() > 0.4f) || TouchControls.Fire;
+        public static bool Missile => (G != null && G.leftTrigger.ReadValue() > 0.4f) || TouchControls.Missile;
         public static float Roll => G == null ? 0f : (G.leftShoulder.isPressed ? 1f : 0f) - (G.rightShoulder.isPressed ? 1f : 0f);
-        public static bool Boost => G != null && G.buttonSouth.isPressed;
-        public static bool Brake => G != null && G.buttonEast.isPressed;
+        public static bool Boost => (G != null && G.buttonSouth.isPressed) || TouchControls.Boost;
+        public static bool Brake => (G != null && G.buttonEast.isPressed) || TouchControls.Brake;
 
-        public static bool Jump => G != null && G.buttonSouth.wasPressedThisFrame;
-        public static bool Switch => G != null && G.buttonWest.wasPressedThisFrame;
-        public static bool Interact => G != null && G.buttonWest.wasPressedThisFrame;
-        public static bool Cruise => G != null && G.buttonNorth.wasPressedThisFrame;
-        public static bool StandUp => G != null && G.rightStickButton.wasPressedThisFrame;
-        public static bool Autopilot => G != null && G.dpad.up.wasPressedThisFrame;
+        public static bool Jump => (G != null && G.buttonSouth.wasPressedThisFrame) || TouchControls.JumpTap;
+        public static bool Switch => (G != null && G.buttonWest.wasPressedThisFrame) || TouchControls.SwitchTap;
+        public static bool Interact => (G != null && G.buttonWest.wasPressedThisFrame) || TouchControls.InteractTap;
+        public static bool Cruise => (G != null && G.buttonNorth.wasPressedThisFrame) || TouchControls.CruiseTap;
+        public static bool StandUp => (G != null && G.rightStickButton.wasPressedThisFrame) || TouchControls.InteractTap;
+        public static bool Autopilot => (G != null && G.dpad.up.wasPressedThisFrame) || TouchControls.AutopilotTap;
         public static bool Target => G != null && G.dpad.down.wasPressedThisFrame;
-        public static bool Camera => G != null && G.dpad.left.wasPressedThisFrame;
+        public static bool Camera => (G != null && G.dpad.left.wasPressedThisFrame) || TouchControls.CameraTap;
         public static bool Assist => G != null && G.dpad.right.wasPressedThisFrame;
-        public static bool Menu => G != null && G.startButton.wasPressedThisFrame;
-        public static bool Map => G != null && G.selectButton.wasPressedThisFrame;
+        public static bool Menu => (G != null && G.startButton.wasPressedThisFrame) || TouchControls.MenuTap;
+        public static bool Map => (G != null && G.selectButton.wasPressedThisFrame) || TouchControls.MapTap;
     }
 }

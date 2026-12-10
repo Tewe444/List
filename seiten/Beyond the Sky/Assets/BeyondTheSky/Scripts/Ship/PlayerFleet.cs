@@ -41,6 +41,7 @@ namespace BeyondTheSky
         {
             Instance = this;
             if (GetComponent<TravelCutscene>() == null) gameObject.AddComponent<TravelCutscene>();
+            if (GetComponent<TouchControls>() == null) gameObject.AddComponent<TouchControls>();
         }
 
         private void OnEnable()
