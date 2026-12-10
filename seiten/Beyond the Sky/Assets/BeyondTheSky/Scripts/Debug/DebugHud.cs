@@ -101,6 +101,9 @@ namespace BeyondTheSky
                     "Q / E|rollen", "Shift|Boost", "J|Reiseantrieb", "V|Flugassistent", "C|Cockpit oder Verfolger",
                     "Linke / rechte Maus|schießen / Raketen", "H|Waffen anbauen", "N|Jäger / Korvette", "M|Sternenkarte",
                     crew != null ? "T / P|Ziel wählen / Autopilot" : null, crew != null ? "F|aufstehen" : null,
+                    "Controller|linker Stick lenken, RT schießen, LT Raketen",
+                    "|rechter Stick Gas, A Boost, B bremsen, LB RB rollen",
+                    "|X Jäger, Y Reise, Steuerkreuz Autopilot, Ziel, Kamera",
                     "Esc|Menü", "F5|speichern", "F9 / F10|Angriff / Meteoritenschauer", "F3|Technik",
                 }
                 : new[] { "WASD, Q E|fliegen", "Mausrad, 1–7|Tempo", "F1|zurück ins Schiff" };

@@ -25,12 +25,12 @@ namespace BeyondTheSky
             if (kb == null) return;
             if (!IsOpen)
             {
-                if (kb.mKey.wasPressedThisFrame && !GameUI.MenuOpen && PlayerFleet.Instance != null && PlayerFleet.Instance.RespawnIn <= 0f) Open();
+                if ((kb.mKey.wasPressedThisFrame || Pad.Map) && !GameUI.MenuOpen && PlayerFleet.Instance != null && PlayerFleet.Instance.RespawnIn <= 0f) Open();
                 return;
             }
-            if (kb.mKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
+            if (kb.mKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame || Pad.Map || Pad.Menu)
             {
-                if (kb.escapeKey.wasPressedThisFrame) GameUI.EscConsumedFrame = Time.frameCount;
+                if (kb.escapeKey.wasPressedThisFrame || Pad.Menu) GameUI.EscConsumedFrame = Time.frameCount;
                 Close();
                 return;
             }

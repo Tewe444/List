@@ -40,23 +40,23 @@ namespace BeyondTheSky
             if (Seated)
             {
                 if (freeCam) return;
-                if (kb.tKey.wasPressedThisFrame && autopilot != null)
+                if ((kb.tKey.wasPressedThisFrame || Pad.Target) && autopilot != null)
                 {
                     autopilot.CycleTarget();
                     if (autopilot.Target != null) ship.ShowMessage($"Ziel: {autopilot.Target.name} ({autopilot.Target.TypeName})");
                 }
-                if (kb.pKey.wasPressedThisFrame && autopilot != null)
+                if ((kb.pKey.wasPressedThisFrame || Pad.Autopilot) && autopilot != null)
                 {
                     if (autopilot.Active) { autopilot.Disengage(); ship.ShowMessage("Autopilot aus"); }
                     else { autopilot.Engage(); ship.ShowMessage("Autopilot: " + autopilot.Status); }
                 }
-                if (kb.fKey.wasPressedThisFrame) StandUp();
+                if (kb.fKey.wasPressedThisFrame || Pad.StandUp) StandUp();
             }
             else
             {
                 CanSit = LookingAtSeat();
                 NearHatch = !CanSit && AtHatch();
-                if (kb.fKey.wasPressedThisFrame)
+                if (kb.fKey.wasPressedThisFrame || Pad.Interact)
                 {
                     if (CanSit) SitDown();
                     else if (NearHatch) BoardFighter();

@@ -134,8 +134,8 @@ namespace BeyondTheSky
                 return;
             }
             bool locked = Cursor.lockState == CursorLockMode.Locked;
-            bool primary = locked && mouse != null && mouse.leftButton.isPressed;
-            bool secondary = locked && mouse != null && mouse.rightButton.isPressed;
+            bool primary = (locked && mouse != null && mouse.leftButton.isPressed) || Pad.Fire;
+            bool secondary = (locked && mouse != null && mouse.rightButton.isPressed) || Pad.Missile;
             Tick(Time.deltaTime, primary, secondary);
         }
 

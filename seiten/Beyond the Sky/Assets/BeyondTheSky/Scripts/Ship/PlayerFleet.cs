@@ -126,7 +126,7 @@ namespace BeyondTheSky
                 return;
             }
             Keyboard kb = Keyboard.current;
-            if (kb == null || Active == null || GameUI.Blocking || !kb.nKey.wasPressedThisFrame) return;
+            if (kb == null || Active == null || GameUI.Blocking || !(kb.nKey.wasPressedThisFrame || Pad.Switch)) return;
             if (Docking || !Active.controlsEnabled) return; // beim Andocken, im Menü, beim Herumlaufen, freie Kamera
             Switch();
         }

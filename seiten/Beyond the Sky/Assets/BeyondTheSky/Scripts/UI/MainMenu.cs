@@ -53,7 +53,8 @@ namespace BeyondTheSky
         private void Update()
         {
             Keyboard kb = Keyboard.current;
-            if (kb == null || !kb.escapeKey.wasPressedThisFrame || GameUI.EscConsumedFrame == Time.frameCount) return;
+            bool esc = (kb != null && kb.escapeKey.wasPressedThisFrame) || Pad.Menu;
+            if (!esc || GameUI.EscConsumedFrame == Time.frameCount) return;
             if (GameUI.MapOpen) return;
             if (_settings) ShowSettings(false);
             else if (!IsOpen) Open(false);

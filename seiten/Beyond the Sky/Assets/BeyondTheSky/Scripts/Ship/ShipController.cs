@@ -133,20 +133,25 @@ namespace BeyondTheSky
                 _stick = Vector2.Lerp(_stick, Vector2.zero, 1f - Mathf.Exp(-1.6f * dt));
             }
             Vector2 s = _stick.magnitude < 0.04f ? Vector2.zero : _stick;
+            Vector2 pad = Pad.LeftStick; // Controller lenkt direkt
+            if (pad != Vector2.zero) s = Vector2.ClampMagnitude(s + pad, 1f);
 
-            float roll = (kb.qKey.isPressed ? 1f : 0f) - (kb.eKey.isPressed ? 1f : 0f);
+            float roll = Mathf.Clamp((kb.qKey.isPressed ? 1f : 0f) - (kb.eKey.isPressed ? 1f : 0f) + Pad.Roll, -1f, 1f);
             turnInput = new Vector3(-s.y, s.x, roll);
 
             float side = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
             float vert = (kb.spaceKey.isPressed ? 1f : 0f) - (kb.leftCtrlKey.isPressed ? 1f : 0f);
             float push = (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f);
+            Vector2 rs = Pad.RightStick;
+            side = Mathf.Clamp(side + rs.x, -1f, 1f);
+            if (Mathf.Abs(rs.y) > 0.5f) push = Mathf.Sign(rs.y);
             moveInput = new Vector3(side, vert, push);
 
             if (Cruise != CruiseState.Off)
             {
                 // Reiseflug: W/S stellen den Schubhebel (Reisetempo)
                 throttle = Mathf.Clamp(throttle + push * 0.6f * dt, 0f, 1f);
-                if (kb.xKey.wasPressedThisFrame) throttle = 0f;
+                if (kb.xKey.wasPressedThisFrame || (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame)) throttle = 0f;
                 brakeInput = false;
             }
             else
@@ -154,16 +159,16 @@ namespace BeyondTheSky
                 // Normalflug wie im echten All: Gas beschleunigt, loslassen = weitergleiten, X = mit den Düsen abbremsen
                 holdSpeed = false;
                 throttle = push > 0f ? 1f : push < 0f ? -0.6f : 0f;
-                brakeInput = kb.xKey.isPressed;
+                brakeInput = kb.xKey.isPressed || Pad.Brake;
             }
-            boostInput = kb.leftShiftKey.isPressed;
+            boostInput = kb.leftShiftKey.isPressed || Pad.Boost;
 
-            if (kb.vKey.wasPressedThisFrame)
+            if (kb.vKey.wasPressedThisFrame || Pad.Assist)
             {
                 flightAssist = !flightAssist;
                 ShowMessage(flightAssist ? "Flugassistent an – Düsen fangen das Driften ab" : "Flugassistent aus – reine Trägheit, nichts wird abgefangen");
             }
-            if (kb.jKey.wasPressedThisFrame) ToggleCruise();
+            if (kb.jKey.wasPressedThisFrame || Pad.Cruise) ToggleCruise();
         }
 
         public void ToggleCruise()

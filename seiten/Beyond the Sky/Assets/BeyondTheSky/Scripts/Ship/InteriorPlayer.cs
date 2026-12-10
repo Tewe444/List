@@ -100,7 +100,13 @@ namespace BeyondTheSky
                 move += new Vector2((kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f),
                                     (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f));
                 run = kb.leftShiftKey.isPressed;
-                jump = kb.spaceKey.wasPressedThisFrame;
+                jump = kb.spaceKey.wasPressedThisFrame || Pad.Jump;
+                // Controller: linker Stick laufen (weit gedrückt = rennen), rechter Stick umsehen
+                Vector2 ls = Pad.LeftStick, look = Pad.RightStick * (140f * Time.deltaTime * GameSettings.Mouse);
+                move += ls;
+                if (ls.magnitude > 0.9f) run = true;
+                transform.Rotate(0f, look.x, 0f, Space.Self);
+                _pitch = Mathf.Clamp(_pitch - look.y, -85f, 85f);
             }
 
             move = Vector2.ClampMagnitude(move, 1f);

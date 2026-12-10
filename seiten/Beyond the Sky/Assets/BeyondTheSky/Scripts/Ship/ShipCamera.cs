@@ -53,7 +53,7 @@ namespace BeyondTheSky
             Keyboard kb = Keyboard.current;
             if (kb != null && mode != Mode.Walk && !GameUI.Blocking)
             {
-                if (kb.cKey.wasPressedThisFrame && mode != Mode.Free)
+                if ((kb.cKey.wasPressedThisFrame || Pad.Camera) && mode != Mode.Free)
                 {
                     mode = mode == Mode.Chase ? Mode.Cockpit : Mode.Chase;
                     ApplyMode();
