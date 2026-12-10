@@ -107,7 +107,7 @@ namespace BeyondTheSky
             var ps = PlanetSystem.Instance;
             if (fleet == null || ps == null || fleet.Active == null || fleet.Docking || GameUI.Blocking || GameUI.Cinematic) return null;
             ShipController ship = fleet.Active;
-            if (!ship.enabled || ship.Cruise != ShipController.CruiseState.Off) return null;
+            if (!ship.enabled) return null; // Reiseflug darf laufen, er wird beim Landen beendet
             var crew = ship.GetComponent<ShipCrew>();
             if (crew != null && crew.enabled && !crew.Seated) return null;
             PlanetData p = ps.Nearest(FloatingOrigin.ToWorld(ship.transform.position), out double alt);
@@ -115,6 +115,7 @@ namespace BeyondTheSky
             var ap = ship.GetComponent<ShipAutopilot>();
             // Der Autopilot hält bei der Ankunft Abstand – von dort aus soll man landen können
             double range = (ap != null ? ap.ArrivalAltitude(p) : p.radius * 0.6 + 2_000_000.0) * 1.3 + 100_000.0;
+            range = System.Math.Max(range, 50_000.0); // innerhalb von 50 km immer
             return alt <= range ? p : null;
         }
 
