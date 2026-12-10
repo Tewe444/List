@@ -101,22 +101,30 @@ namespace BeyondTheSky
 
         // ---------- Wann darf man landen? ----------
 
-        private static PlanetData Landable()
+        private static PlanetData Landable() => Landable(out _);
+
+        /// <summary>Planet, auf dem man jetzt landen kann – sonst null und der Grund.</summary>
+        private static PlanetData Landable(out string why)
         {
+            why = null;
             var fleet = PlayerFleet.Instance;
             var ps = PlanetSystem.Instance;
-            if (fleet == null || ps == null || fleet.Active == null || fleet.Docking || GameUI.Blocking || GameUI.Cinematic) return null;
+            if (fleet == null || ps == null || fleet.Active == null) { why = "Kein Schiff aktiv"; return null; }
+            if (fleet.Docking) { why = "Erst fertig andocken"; return null; }
+            if (GameUI.Blocking || GameUI.Cinematic) { why = "Nicht während Menü oder Zwischensequenz"; return null; }
             ShipController ship = fleet.Active;
-            if (!ship.enabled) return null; // Reiseflug darf laufen, er wird beim Landen beendet
+            if (!ship.enabled) { why = "Schiff ist nicht steuerbar"; return null; } // Reiseflug darf laufen, er wird beim Landen beendet
             var crew = ship.GetComponent<ShipCrew>();
-            if (crew != null && crew.enabled && !crew.Seated) return null;
+            if (crew != null && crew.enabled && !crew.Seated) { why = "Erst am Pilotensitz hinsetzen (F)"; return null; }
             PlanetData p = ps.Nearest(FloatingOrigin.ToWorld(ship.transform.position), out double alt);
-            if (p == null || p.type == PlanetType.GasGiant || p.type == PlanetType.IceGiant) return null;
+            if (p == null) { why = "Kein Planet in der Nähe"; return null; }
+            if (p.type == PlanetType.GasGiant || p.type == PlanetType.IceGiant) { why = $"{p.name} ist ein {p.TypeName} – dort gibt es keinen Boden"; return null; }
             var ap = ship.GetComponent<ShipAutopilot>();
             // Der Autopilot hält bei der Ankunft Abstand – von dort aus soll man landen können
             double range = (ap != null ? ap.ArrivalAltitude(p) : p.radius * 0.6 + 2_000_000.0) * 1.3 + 100_000.0;
             range = System.Math.Max(range, 50_000.0); // innerhalb von 50 km immer
-            return alt <= range ? p : null;
+            if (alt > range) { why = $"{p.name} ist zu weit weg ({alt / 1000.0:N0} km, Landen ab {range / 1000.0:N0} km)"; return null; }
+            return p;
         }
 
         private void Update()
@@ -132,7 +140,9 @@ namespace BeyondTheSky
             {
                 case Phase.None:
                 {
-                    PlanetData p = Landable();
+                    PlanetData p = Landable(out string why);
+                    if (p == null && press && why != null && PlayerFleet.Instance != null && PlayerFleet.Instance.Active != null)
+                        PlayerFleet.Instance.Active.ShowMessage("Landen nicht möglich: " + why);
                     HudOffer = p != null ? $"{Key("L")}Landen auf {p.name}" : null;
                     TouchOffer = p != null ? "Landen" : null;
                     if (p != null && press) BeginEntry(p);
