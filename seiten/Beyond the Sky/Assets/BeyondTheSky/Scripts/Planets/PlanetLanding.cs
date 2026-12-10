@@ -18,7 +18,6 @@ namespace BeyondTheSky
 
         public float entryTime = 9f;
         public float descentTime = 11f;
-        public float leaveFade = 0.8f;
         public double surfaceOffset = 200_000.0;
 
         /// <summary>Sequenz läuft oder Schiff steht auf einem Planeten.</summary>
@@ -178,7 +177,7 @@ namespace BeyondTheSky
                     bool skip = kb != null && kb.spaceKey.wasPressedThisFrame;
                     if (_phase == Phase.Entry) StepEntry(dt, skip);
                     else if (_phase == Phase.Descent) StepDescent(dt, skip);
-                    else if (_phase == Phase.Leaving) StepLeave();
+                    else if (_phase == Phase.Leaving) StepLeave(dt, skip);
                     break;
             }
         }
@@ -187,6 +186,7 @@ namespace BeyondTheSky
         {
             if (_phase == Phase.Entry) CameraEntry();
             else if (_phase == Phase.Descent) CameraDescent();
+            else if (_phase == Phase.Leaving) CameraLeave();
             // Die Planetenanzeige ruht: Sternenhimmel trotzdem mit der Kamera drehen
             if (_surfaceView)
             {
@@ -469,26 +469,120 @@ namespace BeyondTheSky
 
         // ---------- Zurück ins All (einfach; die Abflug-Sequenz folgt später) ----------
 
+        private Vector3 _leaveCam;
+        private bool _leaveDust, _cruiseFx;
+        private double _altLow;
+        private const float LeaveSurface = 8f, LeaveSpace = 5.5f;
+
         private void BeginLeave()
         {
             _phase = Phase.Leaving;
             _t = 0f;
+            _leaveDust = false;
+            _cruiseFx = false;
+            _camInit = false;
             GameUI.Cinematic = true;
             _overlayC = _flash;
-            GameAudio.Play2D(Sfx.Launch, 0.8f, 0.9f);
+            _overlayA = 0f;
+            var fleet = PlayerFleet.Instance;
+            if (fleet != null && fleet.shipCamera != null) fleet.shipCamera.enabled = false;
+            // Kamera steht am Boden schräg vor dem Schiff und schaut dem Start nach
+            float dist = ChaseDist();
+            Vector3 right = Vector3.Cross(Vector3.up, _pathDir).normalized;
+            _leaveCam = _land + right * dist * 1.7f - _pathDir * dist * 0.9f;
+            if (Physics.Raycast(_leaveCam + Vector3.up * 300f, Vector3.down, out RaycastHit hit, 1000f, 1, QueryTriggerInteraction.Ignore)) _leaveCam = hit.point;
+            _leaveCam += Vector3.up * 2.5f;
+            GameAudio.Play2D(Sfx.Launch, 0.9f, 0.7f);
         }
 
-        private void StepLeave()
+        private void StepLeave(float dt, bool skip)
         {
             if (OnSurface)
             {
-                _overlayA = Mathf.Clamp01(_t / leaveFade);
-                _ship.transform.position += Vector3.up * (_t * 60f * Time.deltaTime);
-                if (_t >= leaveFade) { RestoreSpace(); _t = 0f; }
+                if (skip) _t = LeaveSurface;
+                float t = _t;
+                // abheben, schweben, Nase hoch, dann immer schneller nach oben
+                float lift = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 2.6f)) * 35f;
+                float climbT = Mathf.Max(0f, t - 3f);
+                float climb = 14f * climbT * climbT * climbT;
+                float pitch = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2.2f, 4.2f, t)) * 68f;
+                float shake = Mathf.Clamp01(t / 1.5f) * (1f - Mathf.InverseLerp(5f, 7f, t));
+                Vector3 jitter = new Vector3(Mathf.PerlinNoise(t * 3f, 0.2f) - 0.5f, Mathf.PerlinNoise(0.7f, t * 3f) - 0.5f, 0f) * shake * 0.6f;
+                Vector3 pos = _land + Vector3.up * (lift + climb) + _pathDir * (6f * climbT * climbT) + jitter;
+                Quaternion rot = Quaternion.LookRotation(_pathDir, Vector3.up) * Quaternion.Euler(-pitch, 0f, Mathf.Sin(t * 2.1f) * 1.5f * shake);
+                _ship.transform.SetPositionAndRotation(pos, rot);
+                if (!_leaveDust && t > 0.4f)
+                {
+                    _leaveDust = true;
+                    Vector3 g = _land - Vector3.up * _bottom;
+                    Shockwave.Spawn(g + Vector3.up * 0.6f, Quaternion.LookRotation(Vector3.up), ChaseDist() * 1.6f, Color.Lerp(Planet.colorB, Color.white, 0.3f), 2.2f);
+                }
+                // durch die Atmosphäre: Glut am Bug, der Himmel wird dunkel
+                float heat = Mathf.InverseLerp(4.5f, 6.5f, t) * (1f - Mathf.InverseLerp(7.2f, 8f, t)) * 0.7f * _heatScale;
+                UpdateHeat(dt, heat);
+                if (Planet.hasAtmosphere)
+                {
+                    Color sky = Color.Lerp(_sky, Color.black, Mathf.InverseLerp(3.5f, 7.5f, t));
+                    var ps = PlanetSystem.Instance;
+                    if (ps != null && ps.scaledCamera != null) ps.scaledCamera.backgroundColor = sky;
+                    if (_terrainMat != null) _terrainMat.SetColor("_HazeColor", new Color(sky.r, sky.g, sky.b, 1f));
+                }
+                _overlayC = _flash;
+                _overlayA = Mathf.InverseLerp(7.1f, 8f, t);
+                if (t >= LeaveSurface)
+                {
+                    RestoreSpace();
+                    StartCruiseOut();
+                }
                 return;
             }
-            _overlayA = 1f - Mathf.Clamp01(_t / leaveFade);
-            if (_t >= leaveFade) End();
+
+            // Reiseschub: vom Rand der Atmosphäre zurück auf die alte Umlaufbahn
+            if (skip) _t = LeaveSpace;
+            float s = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_t / LeaveSpace));
+            double alt = _alt0 > _altLow ? System.Math.Exp(System.Math.Log(_altLow) * (1.0 - s) + System.Math.Log(_alt0) * s) : _alt0;
+            Vector3 outDir = -_toPlanet;
+            _ship.transform.position = FloatingOrigin.ToLocal(Planet.position + (DVec3)outDir * (Planet.radius + alt));
+            Vector3 up = Vector3.ProjectOnPlane(_orbitRot * Vector3.up, outDir);
+            if (up.sqrMagnitude < 1e-4f) up = Vector3.ProjectOnPlane(Vector3.up, outDir);
+            _ship.transform.rotation = Quaternion.LookRotation(outDir, up.normalized) * Quaternion.Euler(0f, 0f, Mathf.Sin(_t * 1.3f) * 3f);
+            UpdateHeat(dt, Mathf.Sin(Mathf.Clamp01(_t / LeaveSpace) * Mathf.PI));
+            _overlayC = _flash;
+            _overlayA = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_t / 0.9f));
+            if (_t >= LeaveSpace)
+            {
+                ShipController ship = _ship;
+                string name = Planet.name;
+                ship.ResetMotion();
+                End();
+                ship.ShowMessage($"Zurück in der Umlaufbahn von {name}");
+            }
+        }
+
+        private void StartCruiseOut()
+        {
+            _t = 0f;
+            _cruiseFx = true;
+            _camInit = false;
+            ClearHeat();
+            _altLow = System.Math.Max(16_000.0, System.Math.Min(30_000.0, _alt0 * 0.7));
+            GameAudio.Play2D(Sfx.Launch, 1f, 1.25f);
+        }
+
+        private void CameraLeave()
+        {
+            Camera cam = MainCam();
+            if (cam == null || _ship == null) return;
+            if (!OnSurface) { CameraEntry(); return; }
+            Transform s = _ship.transform;
+            Vector3 toCam = _leaveCam - s.position;
+            float d = toCam.magnitude;
+            Vector3 p = d > 160f ? s.position + toCam / d * 160f : _leaveCam;
+            _camPos = _camInit ? Vector3.Lerp(_camPos, p, 1f - Mathf.Exp(-3f * Time.deltaTime)) : p;
+            _camInit = true;
+            float shake = Mathf.Clamp01(_t / 1.5f) * (1f - Mathf.InverseLerp(4f, 7f, _t)) * 0.25f;
+            cam.transform.position = _camPos + new Vector3(Mathf.PerlinNoise(_t * 11f, 0.1f) - 0.5f, Mathf.PerlinNoise(0.4f, _t * 11f) - 0.5f, 0f) * shake;
+            cam.transform.rotation = Quaternion.LookRotation(s.position - cam.transform.position, Vector3.up);
         }
 
         private void RestoreSpace()
@@ -529,12 +623,13 @@ namespace BeyondTheSky
                 if (FloatingOrigin.Instance != null) FloatingOrigin.Instance.Shift(_ship.transform.position);
                 _ship.ResetMotion();
             }
-            ResumeSpace();
         }
 
         private void End()
         {
             ClearHeat();
+            ResumeSpace();
+            _cruiseFx = false;
             _phase = Phase.None;
             Busy = false;
             Planet = null;
@@ -654,6 +749,7 @@ namespace BeyondTheSky
 
             if (heat > 0.01f)
             {
+                if (_cruiseFx) ClearPlasma(); else {
                 if (_plasmaOuter == null) _plasmaOuter = assets.MakeGlow("Hitzeschild", Color.black, Vector3.one);
                 if (_plasmaInner == null) _plasmaInner = assets.MakeGlow("Hitzeschild innen", Color.black, Vector3.one);
                 float g = 0.6f + 0.4f * heat;
@@ -663,6 +759,7 @@ namespace BeyondTheSky
                 _plasmaInner.transform.SetPositionAndRotation(s.position + s.forward * L * 1.15f, s.rotation);
                 _plasmaInner.transform.localScale = new Vector3(R * 2.2f, R * 1.8f, L * 0.8f) * g;
                 CombatAssets.SetColor(_plasmaInner.GetComponent<Renderer>(), new Color(1f, 0.85f, 0.6f) * (1.8f * heat * flicker));
+                }
 
                 // Glutstreifen, die am Schiff vorbeiziehen
                 _streakClock += dt * heat * 110f;
@@ -697,7 +794,7 @@ namespace BeyondTheSky
                 float f = 1f - st.age / st.life;
                 st.go.transform.SetPositionAndRotation(s.TransformPoint(st.local), s.rotation);
                 st.go.transform.localScale = new Vector3(st.w, st.w, st.w * 9f);
-                CombatAssets.SetColor(st.r, Color.Lerp(new Color(1f, 0.3f, 0.08f), new Color(1f, 0.8f, 0.5f), f) * (1.6f * f * Mathf.Max(heat, 0.2f)));
+                CombatAssets.SetColor(st.r, (_cruiseFx ? Color.Lerp(new Color(0.35f, 0.55f, 1f), new Color(0.85f, 0.92f, 1f), f) : Color.Lerp(new Color(1f, 0.3f, 0.08f), new Color(1f, 0.8f, 0.5f), f)) * (1.6f * f * Mathf.Max(heat, 0.2f)));
                 _streaks[i] = st;
             }
         }
@@ -764,21 +861,23 @@ namespace BeyondTheSky
             GUI.DrawTexture(new Rect(0, 0, w, bar), GameUI.White);
             GUI.DrawTexture(new Rect(0, h - bar, w, bar), GameUI.White);
             GUI.color = Color.white;
-            if (_phase == Phase.Leaving || Planet == null) return;
+            if (Planet == null) return;
 
             _titleStyle ??= new GUIStyle(Hud.Center) { fontSize = 24 };
             _hintStyle ??= new GUIStyle(Hud.CenterSmall);
-            float titleA = _phase == Phase.Entry ? Mathf.Clamp01(_t - 0.8f) * Mathf.Clamp01(entryTime - 1.6f - _t)
+            bool leaving = _phase == Phase.Leaving;
+            float titleA = leaving ? (OnSurface ? Mathf.Clamp01(_t - 0.8f) * Mathf.Clamp01(4.5f - _t) : Mathf.Clamp01(_t - 1f) * Mathf.Clamp01(LeaveSpace - 1f - _t))
+                         : _phase == Phase.Entry ? Mathf.Clamp01(_t - 0.8f) * Mathf.Clamp01(entryTime - 1.6f - _t)
                                                  : Mathf.Clamp01(_t - 1.8f) * Mathf.Clamp01(5f - _t);
             if (titleA > 0.01f)
             {
                 GUI.color = new Color(1f, 1f, 1f, titleA);
-                string title = _phase == Phase.Entry ? (Planet.hasAtmosphere ? "Eintritt in die Atmosphäre" : "Sinkflug") : "Anflug auf den Landeplatz";
+                string title = leaving ? (OnSurface ? "Start" : "Reiseschub  ·  zurück in die Umlaufbahn") : _phase == Phase.Entry ? (Planet.hasAtmosphere ? "Eintritt in die Atmosphäre" : "Sinkflug") : "Anflug auf den Landeplatz";
                 Hud.Label(new Rect(0, bar + 24, w, 32), title, _titleStyle);
                 Hud.Label(new Rect(0, bar + 56, w, 22), $"{Planet.name}  ·  {Planet.TypeName}", _hintStyle);
                 GUI.color = Color.white;
             }
-            Hud.Label(new Rect(0, h - bar + bar * 0.5f - 11, w, 22), "Lenken  WASD / Stick    ·    Leertaste  überspringen", _hintStyle);
+            Hud.Label(new Rect(0, h - bar + bar * 0.5f - 11, w, 22), leaving ? "Leertaste  überspringen" : "Lenken  WASD / Stick    ·    Leertaste  überspringen", _hintStyle);
         }
     }
 }
