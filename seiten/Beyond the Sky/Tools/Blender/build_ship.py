@@ -255,13 +255,16 @@ for sx in (-1, 1):
     cube(f"Skid{sx}", (sx * 3.6, 4, -4.0), (0.6, 22, 0.5), mats=("HullDark",), bevel=0.1)
 
 # ---------- Flügel ----------
+WING_Z = -0.9  # tiefer gesetzt, damit die Deckfenster auf Augenhöhe liegen
+
+
 def wing(sign):
     bm = bmesh.new()
     # Wurzel am Rumpf, gepfeilt nach hinten
     root_f, root_b, tip_f, tip_b = 4.0, -17.0, -10.0, -16.5
     xr, xt = 5.6, 17.0
-    tr, tt = 0.9, 0.35
-    z = -0.4
+    tr, tt = 0.65, 0.35
+    z = WING_Z
     pts = [
         (xr, root_f, z + tr), (xr, root_b, z + tr), (xt, tip_b, z + tt), (xt, tip_f, z + tt),
         (xr, root_f, z - tr), (xr, root_b, z - tr), (xt, tip_b, z - tt), (xt, tip_f, z - tt),
@@ -273,10 +276,10 @@ def wing(sign):
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True)
     ob = finish(bm, "Wing_" + ("R" if sign > 0 else "L"), ("Hull",), smooth_angle=30, bevel=0.12, segments=3)
     # Zierstreifen und Flügelspitze
-    cube(f"WingStripe{sign}", (sign * 12.5, 12.5, -0.4 + 0.62), (5.0, 1.0, 0.08), mats=("Trim",), bevel=0.02,
+    cube(f"WingStripe{sign}", (sign * 12.5, 12.5, WING_Z + 0.37), (5.0, 1.0, 0.08), mats=("Trim",), bevel=0.02,
          rot=Matrix.Rotation(math.radians(sign * 22), 3, 'Z'))
-    cube(f"WingTip{sign}", (sign * 17.1, 13.3, -0.4), (0.5, 6.6, 0.9), mats=("HullDark",), bevel=0.1)
-    cube(f"NavLight{sign}", (sign * 17.4, 10.2, -0.4), (0.25, 0.4, 0.25),
+    cube(f"WingTip{sign}", (sign * 17.1, 13.3, WING_Z), (0.5, 6.6, 0.9), mats=("HullDark",), bevel=0.1)
+    cube(f"NavLight{sign}", (sign * 17.4, 10.2, WING_Z), (0.25, 0.4, 0.25),
          mats=("NavGreen" if sign > 0 else "NavRed",), bevel=0.04)
     return ob
 
@@ -410,7 +413,7 @@ for sx in (-1, 1):
 slab("Interior_BridgeLight", 10.2, 10.35, -1.4, 1.4, 3.15, 3.25, "LightStrip", bevel=0.0)
 
 # ---------- Fenster im Hauptdeck (durch Innenwand und Außenhaut) ----------
-WIN_Z0, WIN_Z1, WIN_HALF = 0.5, 1.45, 0.7  # über der Flügelwurzel (Oberkante z=0.5)
+WIN_Z0, WIN_Z1, WIN_HALF = -0.15, 1.55, 1.4  # Augenhöhe ca. 0.05, Flügelwurzel endet bei z=-0.25
 WINDOWS = [(-1, -8.5), (-1, 0.4), (1, -5.6), (1, 0.4)]  # (Seite, Mitte vorne/hinten)
 
 
@@ -496,8 +499,8 @@ empty("CockpitCam", (0, -12.0, 3.4))        # Pilotensitz-Augenhöhe auf der Br�
 empty("InteriorSpawn", (0, 0.0, -1.0))      # Mitte des Hauptdecks
 empty("PilotSeat", (0, -11.45, 2.5))        # Sitzfläche des Pilotensitzes
 empty("BridgeStand", (0, -10.45, 2.05))     # Hier steht man nach dem Aufstehen (Füße)
-empty("Hardpoint_1", (-15.0, 13.0, -1.4))   # Flügel links unten
-empty("Hardpoint_2", (15.0, 13.0, -1.4))    # Flügel rechts unten
+empty("Hardpoint_1", (-15.0, 13.0, -1.75))   # Flügel links unten
+empty("Hardpoint_2", (15.0, 13.0, -1.75))    # Flügel rechts unten
 empty("Hardpoint_3", (-3.2, -18.0, -3.2))   # Bug links unten
 empty("Hardpoint_4", (3.2, -18.0, -3.2))    # Bug rechts unten
 
