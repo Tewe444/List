@@ -53,8 +53,13 @@ namespace BeyondTheSky
         [Tooltip("So viel Platz bleibt beim Nachladen um den Spieler frei (m), damit nichts im Schiff entsteht.")]
         public float focusClearance = 150f;
 
+        [Tooltip("So viele Millisekunden pro Bild dürfen für das Bauen neuer Sektoren verwendet werden.")]
+        public float buildBudgetMs = 4f;
+
         private DVec3 _lastFocusWorld;
         private bool _hasLastFocus;
+        private Vector3 _velocity;
+        private readonly System.Diagnostics.Stopwatch _watch = new System.Diagnostics.Stopwatch();
 
         /// <summary>Wird gerade wegen hohen Tempos nichts nachgeladen?</summary>
         public bool Paused { get; private set; }
@@ -72,6 +77,8 @@ namespace BeyondTheSky
 
             DVec3 focusWorld = FloatingOrigin.ToWorld(_focus.position);
             float speed = _hasLastFocus && Time.deltaTime > 0f ? (float)(DVec3.Distance(focusWorld, _lastFocusWorld) / Time.deltaTime) : 0f;
+            if (_hasLastFocus && Time.deltaTime > 0f)
+                _velocity = Vector3.Lerp(_velocity, (focusWorld - _lastFocusWorld).ToVector3() / Time.deltaTime, 0.2f);
             _lastFocusWorld = focusWorld;
             _hasLastFocus = true;
             bool wasPaused = Paused;
@@ -87,11 +94,16 @@ namespace BeyondTheSky
             }
 
             if (Paused) _queue.Clear();
-            if (_queue.Count > 0)
+            // Mehrere Sektoren pro Bild, bis das Zeitbudget aufgebraucht ist (mindestens einer)
+            _watch.Restart();
+            int done = 0;
+            while (_queue.Count > 0 && (done == 0 || _watch.Elapsed.TotalMilliseconds < buildBudgetMs))
             {
                 SectorCoord next = _queue[0];
                 _queue.RemoveAt(0);
-                if (!_loaded.ContainsKey(next)) Build(next);
+                if (_loaded.ContainsKey(next)) continue;
+                Build(next);
+                done++;
             }
         }
 
@@ -110,7 +122,10 @@ namespace BeyondTheSky
                 var c = new SectorCoord(_center.x + dx, _center.y + dy, _center.z + dz);
                 if (!_loaded.ContainsKey(c)) _queue.Add(c);
             }
-            _queue.Sort((a, b) => a.SqrDistance(_center).CompareTo(b.SqrDistance(_center)));
+            // Zuerst, was in Flugrichtung liegt: Abstand zu dem Punkt, an dem man in ~1,5 s ist
+            Vector3 ahead = Vector3.ClampMagnitude(_velocity * 1.5f, (float)(UniverseConfig.SectorSize * r));
+            DVec3 aim = _center.Center + new DVec3(ahead.x, ahead.y, ahead.z);
+            _queue.Sort((a, b) => DVec3.Distance(a.Center, aim).CompareTo(DVec3.Distance(b.Center, aim)));
 
             _toUnload.Clear();
             foreach (var kv in _loaded)
