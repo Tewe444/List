@@ -217,13 +217,14 @@ Shader "BeyondTheSky/Planet"
                 {
                     h += (Ridged(q * 2.5, oct) - 0.5) * 0.02;
                     h += Craters(q, craterOct, 6.0, 0.5) * 0.06 * _CraterAmount;
+                    if (type == 4) h = max(h, -0.0072); // Lavaseen: glatte Oberfläche
                 }
                 return h * _Relief;
             }
 
             // ---------- Farbe ----------
 
-            float3 Albedo(float3 p, float h, float oct, out float emission)
+            float3 Albedo(float3 p, float h, float oct, out float emission, out float water)
             {
                 float3 q = p + _NoiseOffset.xyz;
                 int type = (int)round(_PlanetType);
@@ -231,6 +232,7 @@ Shader "BeyondTheSky/Planet"
                 float region = Fbm(q * 2.3 + 40.0, min(oct, 6.0));
                 float fine = Fbm(q * 40.0 + 7.0, max(0.0, oct - 5.0));
                 emission = 0.0;
+                water = 0.0;
                 float3 col;
 
                 if (type == 0) // Mars: Ocker mit dunklen Regionen, Polkappen
@@ -254,6 +256,7 @@ Shader "BeyondTheSky/Planet"
                     col = lerp(_ColorA.rgb, _ColorC.rgb, region);
                     col = lerp(col, _ColorB.rgb, crack * 0.8);
                     col *= 0.9 + 0.15 * fine;
+                    water = 0.3; // Eis glänzt etwas
                 }
                 else if (type == 3) // Fels
                 {
@@ -262,9 +265,20 @@ Shader "BeyondTheSky/Planet"
                 }
                 else if (type == 4) // Lava: dunkler Basalt, glühende Spalten
                 {
-                    col = lerp(_ColorA.rgb, _ColorB.rgb, region);
-                    float crack = 1.0 - smoothstep(0.0, 0.015, abs(Fbm(q * 4.0, min(oct, 8.0)) - 0.5));
-                    emission = crack * (0.6 + 0.8 * region);
+                    // erstarrte Basaltkruste, Lavaflüsse in zwei Größen, Lavaseen in den Senken
+                    float3 crust = lerp(_ColorB.rgb, _ColorA.rgb, smoothstep(0.3, 0.7, region));
+                    crust *= 0.7 + 0.4 * fine;
+                    float low = Fbm(q * 1.6, min(oct, 8.0));
+                    float lake = smoothstep(0.385, 0.37, low);
+                    float shore = smoothstep(0.41, 0.385, low) - lake; // verkohlter Rand um die Seen
+                    float c1 = 1.0 - smoothstep(0.0, 0.018, abs(Fbm(q * 4.0, min(oct, 8.0)) - 0.5));
+                    float c2 = (1.0 - smoothstep(0.0, 0.01, abs(Fbm(q * 13.0 + 5.0, min(oct, 9.0)) - 0.5))) * smoothstep(0.42, 0.6, region);
+                    float floes = smoothstep(0.55, 0.68, Fbm(q * 28.0 + 11.0, min(oct, 9.0))); // Schollen auf den Seen
+                    float flow = max(c1, c2 * 0.7);
+                    float heat = max(flow, lake * (1.0 - floes * 0.85));
+                    col = lerp(crust, crust * 0.25, saturate(max(flow, shore) * 1.5));
+                    col = lerp(col, crust * 0.4, lake);
+                    emission = heat * (0.75 + 0.6 * Fbm(q * 9.0 + 2.0, 4.0));
                 }
                 else if (type == 5 || type == 6) // Gas- und Eisriesen: Wolkenbänder mit Wirbeln
                 {
@@ -300,19 +314,38 @@ Shader "BeyondTheSky/Planet"
                     }
                     else
                     {
-                        bool land = h > 0.0005;
-                        float3 water = lerp(_ColorB.rgb, _ColorA.rgb, smoothstep(0.4, 0.65, region));
-                        float3 ground = type == 7 ? _ColorC.rgb : lerp(_ColorA.rgb, _ColorC.rgb, smoothstep(0.5, 0.75, fine));
-                        col = land ? ground * (0.85 + 0.3 * fine) : water;
+                        // Höhe über/unter dem Meeresspiegel (wie in Height, ohne Abschneiden)
+                        float raw = (Fbm(q * 1.6, min(oct, 8.0)) - 0.5) * 0.06 - (type == 7 ? 0.012 : 0.0);
+                        float land = smoothstep(0.0, 0.0006, raw);
+                        // Wasser: türkis an flachen Küsten, tiefblau draußen
+                        float depth = saturate(-raw / 0.018);
+                        float3 shallow = lerp(_ColorA.rgb, float3(0.12, 0.62, 0.66), 0.55) * 1.15;
+                        float3 deep = _ColorB.rgb * 0.55;
+                        float3 sea = lerp(shallow, deep, smoothstep(0.0, 0.6, depth));
+                        sea *= 0.92 + 0.12 * region;
+                        // Land: Strand, Tiefland, Hochland, Schnee auf Gipfeln
+                        float a = saturate(raw / 0.016);
+                        float3 low = type == 7 ? _ColorC.rgb : lerp(_ColorA.rgb, _ColorC.rgb, smoothstep(0.5, 0.75, fine));
+                        float3 high = float3(0.42, 0.36, 0.28);
+                        float3 ground = lerp(low, high, smoothstep(0.35, 0.7, a + (fine - 0.5) * 0.3));
+                        ground = lerp(ground, float3(0.78, 0.72, 0.55), 1.0 - smoothstep(0.02, 0.08, a)); // Strand
+                        ground = lerp(ground, float3(0.92, 0.94, 0.97), smoothstep(0.78, 0.9, a + lat * 0.35));
+                        ground *= 0.85 + 0.3 * fine;
+                        col = lerp(sea, ground, land);
+                        water = 1.0 - land;
                         float ice = smoothstep(0.84, 0.9, lat + (region - 0.5) * 0.1);
                         col = lerp(col, float3(0.9, 0.93, 0.97), ice);
+                        water *= 1.0 - ice;
                     }
                     // Wolkenschicht (nicht bei Wüsten)
                     if (type != 10)
                     {
-                        float cl = Fbm(q * 3.2 + 60.0, min(oct, 7.0));
-                        cl = smoothstep(0.52, 0.72, cl + 0.05 * sin(p.y * 13.0));
+                        // verwirbelte Wolken mit Bändern nach Breitengrad
+                        float3 cw = q * 3.2 + 60.0 + float3(Fbm(q * 2.0 + 5.0, 4.0), Fbm(q * 2.0 + 15.0, 4.0), Fbm(q * 2.0 + 25.0, 4.0)) * 0.9;
+                        float cl = Fbm(cw, min(oct, 7.0));
+                        cl = smoothstep(0.52, 0.72, cl + 0.06 * sin(p.y * 13.0));
                         col = lerp(col, float3(0.95, 0.96, 0.98), cl * 0.9);
+                        water *= 1.0 - cl;
                     }
                 }
                 return col;
@@ -344,14 +377,21 @@ Shader "BeyondTheSky/Planet"
                 float geo = smoothstep(-0.06, 0.12, dot(gWS, L)); // Tag-Nacht-Grenze der Kugel
                 float ndl = saturate(dot(nWS, L));
 
-                float emission;
-                float3 albedo = Albedo(p, h, oct, emission);
+                float emission, water;
+                float3 albedo = Albedo(p, h, oct, emission, water);
 
                 float3 col = albedo * light.color * ndl * geo;
                 col += albedo * 0.012; // schwaches Restlicht
 
                 // Glut auf Lavaplaneten, auf der Nachtseite stärker sichtbar
-                col += _ColorC.rgb * emission * (1.6 - geo * 0.9);
+                float3 glow = _ColorC.rgb + float3(0.6, 0.45, 0.15) * saturate(emission - 0.85) * 2.0; // heißer Kern heller
+                col += glow * emission * (1.8 - geo * 0.8);
+
+                // Sonnenspiegelung auf Wasser (und schwach auf Eis)
+                float3 H = normalize(L + V);
+                float nh = saturate(dot(gWS, H));
+                float spec = pow(nh, 220.0) * 3.0 + pow(nh, 30.0) * 0.12;
+                col += light.color * spec * water * geo;
 
                 // dünner Dunst am Rand
                 float rim = pow(1.0 - saturate(dot(gWS, V)), 4.0);

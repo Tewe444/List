@@ -61,6 +61,24 @@ namespace BeyondTheSky.EditorTools
             if (exo != null)
                 Render(planets, cam, -tilt, exo.position + (DVec3)tilt * (exo.radius * 3.2), group, lib, "Preview_Exo.png", 0f);
             Debug.Log($"[Beyond the Sky] PREVIEW Riese {giant?.name} {giant?.TypeName}, Exo {exo?.name} {exo?.TypeName}");
+            foreach (PlanetType pt in new[] { PlanetType.Lava, PlanetType.Ocean })
+            {
+                PlanetData w = System.Linq.Enumerable.FirstOrDefault(planets.Planets, x => x.type == pt);
+                if (w == null && pt == PlanetType.Lava && moon.surface != null)
+                {
+                    // Kein Lavaplanet in der Nähe: den Mond für das Vorschaubild umfärben
+                    var mr = moon.surface.GetComponent<MeshRenderer>();
+                    var mpb = new MaterialPropertyBlock();
+                    mr.GetPropertyBlock(mpb);
+                    mpb.SetFloat("_PlanetType", (float)PlanetType.Lava);
+                    mpb.SetColor("_ColorA", new Color(0.17f, 0.15f, 0.14f));
+                    mpb.SetColor("_ColorB", new Color(0.07f, 0.06f, 0.06f));
+                    mpb.SetColor("_ColorC", new Color(1f, 0.45f, 0.08f));
+                    mr.SetPropertyBlock(mpb);
+                    w = moon;
+                }
+                if (w != null) Render(planets, cam, -tilt, w.position + (DVec3)tilt * (w.radius * 2.6), group, lib, $"Preview_{pt}.png", 0f);
+            }
             DVec3 moonCam = moon.position + (DVec3)marsView * (moon.radius + 2_200_000.0);
             Render(planets, cam, (-(DVec3)marsView).ToVector3(), moonCam, group, lib, "Preview_Moon.png", 0f);
             RenderShip(planets, cam, group, lib);
