@@ -40,6 +40,10 @@ namespace BeyondTheSky
         private float _radius = 0.6f, _gravity = 9.81f, _k, _damp;
         private Camera _cam;
         private float _throttle, _steerIn, _brake, _boost;
+
+        // Boost: eckige Flammen aus den drei Vierecken am Heck
+        private readonly System.Collections.Generic.List<(Renderer r, Vector2 size, bool core, int i)> _flames = new();
+        private float _flameAmt, _rearZ;
         private Vector3 _camPos;
         private float _camYaw, _lookYaw, _lookPitch;
         private bool _camInit;
@@ -104,6 +108,7 @@ namespace BeyondTheSky
             float top = Mathf.Max(b.max.y, bottom + 0.6f);
             box.center = new Vector3(b.center.x, (bottom + top) * 0.5f, b.center.z);
             box.size = new Vector3(b.size.x * 0.9f, top - bottom, b.size.z * 0.95f);
+            BuildFlames(b);
 
             _rb = gameObject.AddComponent<Rigidbody>();
             _rb.mass = mass;
@@ -184,6 +189,54 @@ namespace BeyondTheSky
             if (Mathf.Abs(rs.x) < 0.01f && (m == null || Cursor.lockState != CursorLockMode.Locked)) _lookYaw = Mathf.MoveTowardsAngle(_lookYaw, 0f, Time.deltaTime * 40f);
         }
 
+        private void BuildFlames(Bounds b)
+        {
+            var ca = CombatAssets.Instance;
+            if (ca == null) return;
+            var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Mesh cube = tmp.GetComponent<MeshFilter>().sharedMesh;
+            Destroy(tmp);
+            _rearZ = b.min.z;
+            float y = b.max.y - 0.58f; // die drei Vierecke sitzen oben am Heck
+            for (int i = 0; i < 3; i++)
+            {
+                float x = b.center.x + (i - 1) * 0.58f;
+                for (int k = 0; k < 2; k++)
+                {
+                    bool core = k == 1;
+                    GameObject go = ca.MakeGlow(core ? "Boost-Kern" : "Boost", Color.black, Vector3.one);
+                    go.GetComponent<MeshFilter>().sharedMesh = cube;
+                    go.layer = Layer;
+                    go.transform.SetParent(transform, false);
+                    go.transform.localPosition = new Vector3(x, y, _rearZ);
+                    var r = go.GetComponent<Renderer>();
+                    r.enabled = false;
+                    _flames.Add((r, core ? new Vector2(0.26f, 0.22f) : new Vector2(0.44f, 0.38f), core, i));
+                }
+            }
+        }
+
+        private void UpdateFlames()
+        {
+            if (_flames.Count == 0) return;
+            float want = Driving && _boost > 0f ? 1f : 0f;
+            _flameAmt = Mathf.MoveTowards(_flameAmt, want, Time.deltaTime * (want > 0f ? 8f : 4f));
+            foreach (var f in _flames)
+            {
+                bool on = _flameAmt > 0.01f;
+                if (f.r.enabled != on) f.r.enabled = on;
+                if (!on) continue;
+                float flick = 1f + 0.18f * Mathf.Sin(Time.time * 47f + f.i * 2.1f) + 0.1f * Mathf.Sin(Time.time * 83f + f.i);
+                float len = _flameAmt * flick * (f.core ? 1.1f : 1.9f);
+                Transform t = f.r.transform;
+                t.localScale = new Vector3(f.size.x, f.size.y, len);
+                Vector3 p = t.localPosition;
+                t.localPosition = new Vector3(p.x, p.y, _rearZ - len * 0.5f + 0.02f);
+                Color c = f.core ? new Color(1f, 0.95f, 0.8f) : new Color(1f, 0.55f, 0.15f);
+                CombatAssets.SetColor(f.r, c * (_flameAmt * (f.core ? 2.2f : 1.4f)));
+            }
+        }
+
         public void Upright()
         {
             Vector3 f = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
@@ -234,9 +287,9 @@ namespace BeyondTheSky
                 float limit = spring * grip + mass * 0.5f;
                 float share = mass / 4f;
                 float drive = 0f;
-                float speedFactor = 1f - Mathf.Clamp01(Mathf.Abs(vf) / (maxSpeed * (1f + 0.3f * _boost)));
+                float speedFactor = 1f - Mathf.Clamp01(Mathf.Abs(vf) / (maxSpeed * (1f + 0.6f * _boost)));
                 if (Mathf.Abs(_throttle) > 0.01f && _brake < 0.5f)
-                    drive = _throttle * share * accel * (1f + 0.6f * _boost) * (Mathf.Sign(_throttle) == Mathf.Sign(vf) || Mathf.Abs(vf) < 0.5f ? speedFactor : 1.5f);
+                    drive = _throttle * share * accel * (1f + 1.2f * _boost) * (Mathf.Sign(_throttle) == Mathf.Sign(vf) || Mathf.Abs(vf) < 0.5f ? speedFactor : 1.5f);
                 else
                     drive = -vf * share * (_brake > 0.5f ? 6f : 0.35f); // bremsen bzw. ausrollen
                 Vector3 f = fwd * drive - side * (vs * share * 0.9f / Mathf.Max(dt, 0.005f) * 0.25f);
@@ -265,6 +318,7 @@ namespace BeyondTheSky
 
         private void LateUpdate()
         {
+            UpdateFlames();
             if (_wheels == null) return;
             Vector3 up = transform.up;
             float speed = Vector3.Dot(_rb.linearVelocity, transform.forward);
