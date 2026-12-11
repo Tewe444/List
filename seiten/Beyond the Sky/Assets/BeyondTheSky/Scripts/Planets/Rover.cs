@@ -10,7 +10,7 @@ namespace BeyondTheSky
     /// W/S bzw. Stick fahren, A/D lenken, Leertaste bremsen, Shift mehr Kraft.
     /// </summary>
     [DefaultExecutionOrder(400)]
-    public class Rover : MonoBehaviour
+    public class Rover : MonoBehaviour, IVehicle
     {
         public float mass = 900f;
         public float travel = 0.45f;        // Federweg nach oben
@@ -22,6 +22,9 @@ namespace BeyondTheSky
         public float grip = 1.1f;
 
         public bool Driving { get; private set; }
+        public string Name => "Rover";
+        public string Hint => "R:Aufrichten";
+        public bool CanExit => true;
         public float SpeedKmh => _rb != null ? _rb.linearVelocity.magnitude * 3.6f : 0f;
 
         private class Wheel
