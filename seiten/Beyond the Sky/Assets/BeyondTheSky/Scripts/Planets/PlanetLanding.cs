@@ -382,6 +382,12 @@ namespace BeyondTheSky
                 _terrainMat.SetColor("_Ambient", Planet.hasAtmosphere ? _sky * 0.42f : new Color(0.05f, 0.05f, 0.06f));
                 Color haze = _sky; haze.a = Planet.hasAtmosphere ? 1f : 0f;
                 _terrainMat.SetColor("_HazeColor", haze);
+                // dieselben Werte für Meer/Lava/Eis
+                Shader.SetGlobalVector("_SurfSunDir", toSun);
+                Shader.SetGlobalColor("_SurfSunColor", sunCol);
+                Shader.SetGlobalColor("_SurfAmbient", _terrainMat.GetColor("_Ambient"));
+                Shader.SetGlobalColor("_SurfHaze", haze);
+                Shader.SetGlobalVector("_SurfHazeRange", new Vector4(_terrainMat.GetFloat("_HazeStart"), _terrainMat.GetFloat("_HazeEnd"), 0f, 0f));
             }
 
             // Anflugbahn: aus Richtung Sonne seitlich, zuletzt senkrecht nach unten
@@ -564,6 +570,7 @@ namespace BeyondTheSky
                     var ps = PlanetSystem.Instance;
                     if (ps != null && ps.scaledCamera != null) ps.scaledCamera.backgroundColor = sky;
                     if (_terrainMat != null) _terrainMat.SetColor("_HazeColor", new Color(sky.r, sky.g, sky.b, 1f));
+                    Shader.SetGlobalColor("_SurfHaze", new Color(sky.r, sky.g, sky.b, 1f));
                 }
                 _overlayC = _flash;
                 _overlayA = Mathf.InverseLerp(7.1f, 8f, t);
@@ -635,6 +642,7 @@ namespace BeyondTheSky
                 _surface = null;
             }
             if (_terrainMat != null) { Destroy(_terrainMat); _terrainMat = null; }
+            PlanetSurface.FreeLiquid();
 
             var ps = PlanetSystem.Instance;
             if (_surfaceView)
