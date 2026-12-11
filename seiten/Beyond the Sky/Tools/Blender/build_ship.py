@@ -362,10 +362,82 @@ for sx in (-1, 1):
     slab(f"Interior_EngScreen{sx}", -14.45, -14.35, sx * 2.0 - 0.5, sx * 2.0 + 0.5, DECK + 1.05, DECK + 1.6, "Screen", bevel=0.0)
 
 # --- Aufenthaltsraum (f -14 … -2) ---
-slab("Interior_TableTop", -9.2, -6.8, -0.8, 0.8, -0.85, -0.77, "InteriorTrim")
-slab("Interior_TableLeg", -8.1, -7.9, -0.1, 0.1, DECK, -0.85, "InteriorTrim")
-for sx in (-1, 1):
-    slab(f"Interior_Bench{sx}", -9.2, -6.8, sx * 1.15 - 0.25, sx * 1.15 + 0.25, DECK, -1.15, "Seat")
+def vcyl(name, f, x, z0, z1, r, m="InteriorTrim", segs=32, r2=None, bevel=0.01):
+    """Senkrechter Zylinder bei (f, x) von z0 bis z1."""
+    c = cylinder(name, (0, 0, 0), r, z1 - z0, mats=(m,), segs=segs, radius2=r2, bevel=bevel)
+    c.rotation_euler = (math.radians(90), 0, 0)
+    c.location = (x, -f, (z0 + z1) / 2)
+    return c
+
+
+# Messetisch: Platte mit Kante, leuchtendem Kartentisch in der Mitte, Säulenfuß
+TF, TT = -8.0, -0.85  # Mitte vorne/hinten, Oberkante
+slab("Interior_TableTop", TF - 1.15, TF + 1.15, -0.75, 0.75, TT - 0.07, TT, "InteriorTrim", bevel=0.03)
+slab("Interior_TableEdgeA", TF - 1.17, TF + 1.17, -0.77, -0.72, TT - 0.09, TT + 0.005, "Trim", bevel=0.01)
+slab("Interior_TableEdgeB", TF - 1.17, TF + 1.17, 0.72, 0.77, TT - 0.09, TT + 0.005, "Trim", bevel=0.01)
+slab("Interior_TableInlay", TF - 0.75, TF + 0.75, -0.42, 0.42, TT, TT + 0.006, "Seat", bevel=0.0)
+slab("Interior_TableMap", TF - 0.68, TF + 0.68, -0.35, 0.35, TT + 0.006, TT + 0.01, "Screen", bevel=0.0)
+vcyl("Interior_TableColumn", TF, 0, DECK + 0.05, TT - 0.07, 0.11)
+vcyl("Interior_TableFoot", TF, 0, DECK, DECK + 0.06, 0.5, "HullDark", segs=40)
+vcyl("Interior_TableFlange", TF, 0, TT - 0.12, TT - 0.07, 0.32, "HullDark")
+for k, ff in enumerate((TF - 0.9, TF + 0.9)):
+    slab(f"Interior_TableBrace{k}", min(TF, ff), max(TF, ff), -0.05, 0.05, TT - 0.12, TT - 0.08, "HullDark", bevel=0.005)
+# Kleinkram auf dem Tisch
+for k, (ff, xx) in enumerate(((TF - 0.9, -0.5), (TF + 0.85, 0.48), (TF + 0.7, -0.52))):
+    vcyl(f"Interior_Mug{k}", ff, xx, TT, TT + 0.1, 0.045, "Trim" if k == 1 else "InteriorWall", segs=16, bevel=0.0)
+slab("Interior_Tablet", TF + 0.25, TF + 0.6, 0.45, 0.68, TT, TT + 0.015, "HullDark", bevel=0.004)
+slab("Interior_TabletScreen", TF + 0.27, TF + 0.58, 0.47, 0.66, TT + 0.015, TT + 0.018, "Screen", bevel=0.0)
+
+# Vier Stühle: Polster, Lehne, Armlehnen, Drehfuß
+for k, (ff, sx) in enumerate(((TF - 0.6, -1), (TF + 0.6, -1), (TF - 0.6, 1), (TF + 0.6, 1))):
+    cx = sx * 1.15
+    vcyl(f"Interior_ChairFoot{k}", ff, cx, DECK, DECK + 0.04, 0.26, "HullDark", segs=24)
+    vcyl(f"Interior_ChairPost{k}", ff, cx, DECK + 0.04, DECK + 0.36, 0.04)
+    slab(f"Interior_ChairShell{k}", ff - 0.25, ff + 0.25, cx - 0.25, cx + 0.25, DECK + 0.36, DECK + 0.41, "InteriorTrim", bevel=0.02)
+    slab(f"Interior_ChairSeat{k}", ff - 0.23, ff + 0.23, cx - 0.23, cx + 0.23, DECK + 0.41, DECK + 0.48, "Seat", bevel=0.03)
+    bx = cx + sx * 0.25  # Lehne außen
+    slab(f"Interior_ChairBack{k}", ff - 0.24, ff + 0.24, bx - (0.06 if sx > 0 else 0), bx + (0 if sx > 0 else 0.06), DECK + 0.41, DECK + 1.05, "Seat", bevel=0.03)
+    slab(f"Interior_ChairBackTrim{k}", ff - 0.2, ff + 0.2, bx - (0.07 if sx > 0 else -0.06), bx - (0.06 if sx > 0 else -0.07), DECK + 0.9, DECK + 0.95, "Trim", bevel=0.0)
+    for a, fa in enumerate((ff - 0.25, ff + 0.25)):
+        slab(f"Interior_ChairArm{k}{a}", fa - 0.03, fa + 0.03, cx - 0.2, cx + 0.2, DECK + 0.62, DECK + 0.66, "InteriorTrim", bevel=0.01)
+        slab(f"Interior_ChairArmPost{k}{a}", fa - 0.02, fa + 0.02, bx - 0.04, bx + 0.04, DECK + 0.41, DECK + 0.64, "InteriorTrim", bevel=0.0)
+
+# Pendelleuchte über dem Tisch
+vcyl("Interior_TableLampRod", TF, 0, 1.2, CEIL, 0.015, segs=8, bevel=0.0)
+vcyl("Interior_TableLamp", TF, 0, 1.08, 1.2, 0.35, "HullDark", segs=32, r2=0.2)
+vcyl("Interior_TableLampGlow", TF, 0, 1.06, 1.08, 0.3, "LightStrip", segs=32, bevel=0.0)
+
+# Küchenzeile rechts (f -3.9 … -2.3)
+GF0, GF1 = -3.95, -2.25
+slab("Interior_GalleyBase", GF0, GF1, WALL - 0.62, WALL, DECK, -0.72, "InteriorWall", bevel=0.02)
+slab("Interior_GalleyTop", GF0 - 0.03, GF1 + 0.03, WALL - 0.66, WALL, -0.72, -0.67, "HullDark", bevel=0.01)
+for k in range(2):
+    f0 = GF0 + 0.05 + k * 0.85
+    slab(f"Interior_GalleyDoor{k}", f0, f0 + 0.75, WALL - 0.635, WALL - 0.62, DECK + 0.1, -0.8, "InteriorTrim", bevel=0.005)
+    slab(f"Interior_GalleyHandle{k}", f0 + 0.3, f0 + 0.45, WALL - 0.66, WALL - 0.635, -0.95, -0.92, "Trim", bevel=0.0)
+slab("Interior_GalleySink", GF0 + 0.2, GF0 + 0.7, WALL - 0.5, WALL - 0.15, -0.69, -0.665, "Seat", bevel=0.0)
+vcyl("Interior_GalleyTap", GF0 + 0.45, WALL - 0.1, -0.67, -0.45, 0.02, "InteriorWall", segs=12, bevel=0.0)
+slab("Interior_GalleySpout", GF0 + 0.43, GF0 + 0.47, WALL - 0.3, WALL - 0.1, -0.47, -0.44, "InteriorWall", bevel=0.0)
+slab("Interior_Cooker", GF1 - 0.75, GF1 - 0.1, WALL - 0.55, WALL - 0.1, -0.67, -0.655, "HullDark", bevel=0.0)
+for k, (df, dx) in enumerate(((-0.25, -0.2), (-0.55, -0.2), (-0.25, 0.1), (-0.55, 0.1))):
+    vcyl(f"Interior_CookerRing{k}", GF1 + df - 0.1, WALL - 0.32 + dx * 0.5, -0.655, -0.65, 0.09, "Trim", segs=20, bevel=0.0)
+slab("Interior_GalleyCabinet", GF0, GF1, WALL - 0.4, WALL, 0.55, 1.45, "InteriorWall", bevel=0.02)
+for k in range(2):
+    f0 = GF0 + 0.05 + k * 0.85
+    slab(f"Interior_CabinetDoor{k}", f0, f0 + 0.75, WALL - 0.415, WALL - 0.4, 0.6, 1.4, "InteriorTrim", bevel=0.005)
+slab("Interior_GalleyLight", GF0 + 0.1, GF1 - 0.1, WALL - 0.35, WALL - 0.3, 0.53, 0.55, "LightStrip", bevel=0.0)
+
+# Frachtkisten vorne links (f 1.9 … 2.8)
+for k, (f0, x0, z0, w, h) in enumerate(((1.9, -WALL + 0.05, DECK, 0.9, 0.7), (1.95, -WALL + 1.0, DECK, 0.8, 0.6), (1.95, -WALL + 0.1, DECK + 0.7, 0.8, 0.55))):
+    slab(f"Interior_Crate{k}", f0, f0 + 0.85, x0, x0 + w, z0, z0 + h, "HullDark", bevel=0.03)
+    for b, zz in enumerate((z0 + 0.08, z0 + h - 0.12)):
+        slab(f"Interior_CrateBand{k}{b}", f0 - 0.01, f0 + 0.86, x0 - 0.01, x0 + w + 0.01, zz, zz + 0.04, "Trim", bevel=0.0)
+    slab(f"Interior_CrateLabel{k}", f0 - 0.012, f0, x0 + 0.2, x0 + w - 0.2, z0 + h * 0.35, z0 + h * 0.6, "InteriorWall", bevel=0.0)
+
+# Regal unter dem linken Wandbildschirm
+slab("Interior_ShelfL", -6.1, -3.5, -WALL, -WALL + 0.35, -0.75, -0.71, "InteriorTrim", bevel=0.01)
+for k in range(5):
+    slab(f"Interior_ShelfBox{k}", -6.0 + k * 0.5, -5.62 + k * 0.5, -WALL + 0.03, -WALL + 0.3, -0.71, -0.45 - (k % 2) * 0.1, "Seat" if k % 2 else "InteriorWall", bevel=0.01)
 # Kojen links
 for k, z in enumerate((-1.1, 0.35)):
     slab(f"Interior_Bunk{k}", -13.4, -10.6, -WALL, -WALL + 1.0, z - 0.12, z, "InteriorTrim")
