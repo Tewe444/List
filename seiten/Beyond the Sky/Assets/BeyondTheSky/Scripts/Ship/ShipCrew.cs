@@ -36,6 +36,13 @@ namespace BeyondTheSky
             Keyboard kb = Keyboard.current;
             if (kb == null || ship == null || GameUI.Blocking) return;
             bool freeCam = shipCamera != null && shipCamera.mode == ShipCamera.Mode.Free;
+            if (PlanetLanding.OnSurface)
+            {
+                // Auf einem Planeten steuert PlanetLanding die Taste F (Sitz = Start, Luke = nach draußen)
+                CanSit = !Seated && player != null && player.isActiveAndEnabled && LookingAtSeat();
+                NearHatch = !Seated && !CanSit && player != null && player.isActiveAndEnabled && AtHatch();
+                return;
+            }
 
             if (Seated)
             {

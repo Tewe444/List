@@ -27,7 +27,7 @@ namespace BeyondTheSky
         private void OnGUI()
         {
             if (GameUI.Blocking || GameUI.Cinematic) return;
-            bool walking = crew != null && !crew.Seated;
+            bool walking = crew != null && !crew.Seated && !PlanetLanding.Walking; // draußen zeigt PlanetLanding die Hinweise
             bool flying = ship != null && (ship.controlsEnabled || walking || PlanetLanding.OnSurface);
             Transform f = flying ? ship.transform : flyCamera != null && flyCamera.enabled ? flyCamera.transform : focus;
             if (f == null) return;
@@ -63,7 +63,7 @@ namespace BeyondTheSky
             if (walking)
             {
                 Hud.Fill(new Rect(c.x - 1.5f, c.y - 1.5f, 3f, 3f), Hud.Dim);
-                string prompt = crew.CanSit ? "Platz nehmen" : crew.NearHatch ? "In den Jäger steigen" : null;
+                string prompt = crew.CanSit ? "Platz nehmen" : crew.NearHatch ? (PlanetLanding.OnSurface ? "Nach draußen gehen" : "In den Jäger steigen") : null;
                 if (prompt != null) Hud.Label(new Rect(0, c.y + 36, Screen.width, 24), $"<color={Hud.AccentHex}>F</color>   {prompt}", Hud.Center);
                 return;
             }

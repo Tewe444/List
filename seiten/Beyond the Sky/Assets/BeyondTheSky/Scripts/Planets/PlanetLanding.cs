@@ -152,13 +152,30 @@ namespace BeyondTheSky
                 {
                     Park();
                     bool use = !GameUI.Blocking && ((kb != null && kb.fKey.wasPressedThisFrame) || Pad.Interact);
-                    if (_walker == null)
+                    ShipCrew crew = Crew();
+                    if (_walker == null && crew != null && !crew.Seated)
+                    {
+                        // Im Schiff unterwegs: am Sitz startet F, an der Luke geht es nach draußen
+                        CanExit = false;
+                        TouchOffer = null;
+                        HudOffer = null;
+                        if (use)
+                        {
+                            if (crew.CanSit) { crew.SitDown(); _ship.controlsEnabled = false; BeginLeave(); }
+                            else if (crew.NearHatch) { crew.player.SetActive(false); ExitShip(); }
+                        }
+                    }
+                    else if (_walker == null)
                     {
                         CanExit = true;
-                        HudOffer = GameUI.Blocking ? null : $"{Key("L")}Starten        {Key("F")}Aussteigen";
+                        HudOffer = GameUI.Blocking ? null : $"{Key("L")}Starten        {Key("F")}{(crew != null ? "Aufstehen" : "Aussteigen")}";
                         TouchOffer = "Starten";
                         if (press) { CanExit = false; BeginLeave(); }
-                        else if (use) ExitShip();
+                        else if (use)
+                        {
+                            if (crew != null) { crew.StandUp(); _ship.controlsEnabled = false; _ship.ShowMessage("Zur Luke gehen, um auszusteigen · am Sitz F = Start"); }
+                            else ExitShip();
+                        }
                     }
                     else if (_rover != null && _rover.Driving)
                     {
@@ -176,7 +193,17 @@ namespace BeyondTheSky
                         bool near = d.magnitude <= boardRange + _ship.hullHalfLength * 0.5f;
                         bool nearRover = _rover != null && Vector3.Distance(_walker.transform.position, _rover.transform.position) <= roverRange;
                         HudOffer = GameUI.Blocking ? null : nearRover ? $"{Key("F")}Rover fahren" : near ? $"{Key("F")}Einsteigen" : null;
-                        if (use) { if (nearRover) EnterRover(); else if (near) BoardShip(); }
+                        if (use)
+                        {
+                            if (nearRover) EnterRover();
+                            else if (near)
+                            {
+                                BoardShip();
+                                ShipCrew c = Crew();
+                                if (c != null) EnterInterior(c); // durch die Luke hinein, zum Sitz laufen
+                                else BeginLeave();               // Jäger: einsteigen heißt losfliegen
+                            }
+                        }
                     }
                     break;
                 }
@@ -679,6 +706,20 @@ namespace BeyondTheSky
             float yaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(s.right, Vector3.up)).eulerAngles.y - 24f; // Blick nach draußen, zum Rover
             _walker = SurfaceWalker.Create(feet, yaw, g, cam);
             _ship.ShowMessage(g < 3f ? "Ausgestiegen · geringe Schwerkraft" : "Ausgestiegen");
+        }
+
+        private ShipCrew Crew()
+        {
+            var c = _ship != null ? _ship.GetComponent<ShipCrew>() : null;
+            return c != null && c.enabled && c.player != null ? c : null;
+        }
+
+        private void EnterInterior(ShipCrew c)
+        {
+            c.player.Spawn(c.hatchLocal, 180f);
+            c.player.SetActive(true);
+            if (c.shipCamera != null) c.shipCamera.SetWalking(c.player);
+            _ship.ShowMessage("Im Schiff · am Pilotensitz F = Start");
         }
 
         private void EnterRover()
