@@ -45,9 +45,20 @@ namespace BeyondTheSky
             _clock += Time.deltaTime;
             if (_clock >= _next)
             {
-                SpawnWave(player, 2 + (int)(_rng.Value * 3f));
+                SpawnWave(player, WaveSize());
                 _next = _clock + _rng.Range(minInterval, maxInterval);
             }
+        }
+
+        /// <summary>Meist eine einzelne Drohne, manchmal ein paar, selten ein großer Schwarm.</summary>
+        private int WaveSize()
+        {
+            float r = _rng.Value;
+            if (r < 0.45f) return 1;
+            if (r < 0.70f) return 2;
+            if (r < 0.85f) return 3;
+            if (r < 0.95f) return 4 + (int)(_rng.Value * 2f);  // 4–5
+            return 6 + (int)(_rng.Value * 3f);                 // 6–8
         }
 
         public void SpawnWave(ShipController player, int count)
@@ -60,7 +71,7 @@ namespace BeyondTheSky
             Vector3 from = (player.transform.forward * 0.6f + _rng.OnUnitSphere()).normalized;
             for (int i = 0; i < count; i++)
             {
-                Vector3 pos = center + from * spawnDistance + _rng.OnUnitSphere() * 250f;
+                Vector3 pos = center + from * spawnDistance + _rng.OnUnitSphere() * (250f + count * 40f);
                 for (int tries = 0; tries < 8 && Physics.CheckSphere(pos, 40f, 1); tries++) pos += _rng.OnUnitSphere() * 150f;
                 GameObject go = Instantiate(raiderTemplate, pos, Quaternion.LookRotation(center - pos));
                 go.name = "Piraten-Drohne";
@@ -71,7 +82,7 @@ namespace BeyondTheSky
                 go.GetComponent<EnemyAI>().target = player;
             }
             WavesSpawned++;
-            player.ShowMessage($"Feindkontakt · {count} Piraten-Drohnen im Anflug");
+            player.ShowMessage(count == 1 ? "Feindkontakt · eine Piraten-Drohne im Anflug" : count >= 6 ? $"Achtung · Schwarm aus {count} Piraten-Drohnen" : $"Feindkontakt · {count} Piraten-Drohnen im Anflug");
         }
     }
 }
