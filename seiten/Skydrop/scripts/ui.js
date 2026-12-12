@@ -795,16 +795,9 @@ class LocationConsentDialog extends Dialog {
                     timeout: 15000
                 });
             });
-            const url = new URL('https://api.bigdatacloud.net/data/reverse-geocode-client');
-            url.searchParams.set('latitude', position.coords.latitude);
-            url.searchParams.set('longitude', position.coords.longitude);
-            url.searchParams.set('localityLanguage', 'en');
-            const response = await fetch(url.href, {cache: 'no-store'});
-            if (!response.ok) throw new Error(`Geocoding failed with status ${response.status}`);
-            const place = await response.json();
-            const city = place.city || place.locality;
-            if (!city) throw new Error('No city was returned for this location');
-            this._finish(`${city},${place.countryCode || ''}`);
+            // only a rounded position (about 10 km) is shared, and only with devices nearby
+            const round = v => Math.round(v * 10) / 10;
+            this._finish({lat: round(position.coords.latitude), lon: round(position.coords.longitude)});
         } catch (error) {
             console.warn('Skydrop: city discovery is unavailable', error);
             Events.fire('notify-user', Localization.getTranslation("notifications.city-unavailable"));

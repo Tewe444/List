@@ -15,9 +15,9 @@
         "expand_title": "Schaltflächenzeile erweitern"
     },
     "dialogs": {
-        "city-consent-title": "Deine Stadt teilen?",
-        "city-consent-message": "Wenn du zustimmst, ermittelt Skydrop mithilfe deines Gerätestandorts die nächstgelegene Stadt. Die Koordinaten gehen an einen externen Geocoding-Dienst; für die Gerätesuche wird nur die Stadt verwendet. Mit „Nur QR-Code“ überspringst du die Standortfreigabe.",
-        "city-consent-allow": "Stadt teilen",
+        "city-consent-title": "Geräte in deiner Nähe finden?",
+        "city-consent-message": "Wenn du zustimmst, siehst du alle Skydrop-Geräte im Umkreis von 50 km. Dein Standort wird dafür auf etwa 10 km gerundet und nur an Geräte in der Nähe geschickt. Mit „Nur QR-Code“ überspringst du die Standortfreigabe.",
+        "city-consent-allow": "Standort teilen",
         "city-consent-qr-only": "Nur QR-Code",
         "global-pair-title": "Weltweit verbinden",
         "global-pair-instructions": "Die andere Person scannt den QR-Code oder gibt den Code ein und ist sofort verbunden.",
@@ -112,7 +112,7 @@
         "paired-devices_title": "Du kannst immer von gekoppelten Geräten gefunden werden, egal in welchem Netzwerk.",
         "public-room-devices": "in Raum {{roomId}}",
         "discovery": "Du bist sichtbar:",
-        "on-this-network_title": "Du kannst von Skydrop-Nutzern in dieser Stadt gefunden werden."
+        "on-this-network_title": "Du kannst von Skydrop-Nutzern im Umkreis von 50 km gefunden werden."
     },
     "notifications": {
         "link-received": "Link von {{name}} empfangen - Zum öffnen klicken",
@@ -157,7 +157,7 @@
         "notifications-permissions-error": "Benachrichtigungen wurden blockiert, weil der Nutzer die Berechtigungsanfrage mehrfach abgelehnt hat. Dies kann in den Einstellungen der Website zurückgesetzt werden, indem Sie auf das Schloss-Symbol neben der URL-Leiste klicken.",
         "pair-url-copied-to-clipboard": "Link zum Koppeln mit diesem Gerät in die Zwischenablage kopiert",
         "room-url-copied-to-clipboard": "Link zu diesem öffentlichen Raum in die Zwischenablage kopiert",
-        "city-unavailable": "Deine Stadt konnte nicht ermittelt werden. Nur-QR-Modus ist aktiv.",
+        "city-unavailable": "Dein Standort konnte nicht ermittelt werden. Nur-QR-Modus ist aktiv.",
         "global-pair-offline": "Weltweite Kopplung ist noch nicht verbunden. Bitte versuche es erneut.",
         "global-pair-invalid": "Diese QR-Einladung ist ungültig oder abgelaufen.",
         "global-pair-failed": "Verbindung zur QR-Einladung fehlgeschlagen.",

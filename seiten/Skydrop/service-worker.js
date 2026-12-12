@@ -1,4 +1,4 @@
-const cacheVersion = 'skydrop-v1.3.6';
+const cacheVersion = 'skydrop-v1.3.7';
 const cacheTitle = `skydrop-cache-${cacheVersion}`;
 const relativePathsToCache = [
     './',

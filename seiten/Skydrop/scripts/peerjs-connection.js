@@ -23,7 +23,10 @@ const SKY_PEER_OPTIONS = {debug: 0, config: {iceServers: [
 const SKY_SLOTS = 16;              // max devices per city
 const SKY_SCAN_INTERVAL = 4000;    // ms between looking for new devices
 const SKY_PING_INTERVAL = 3000;    // ms between ping tests
-const SKY_PING_TIMEOUT = 20000;    // ms without answer -> device is gone
+const SKY_PING_TIMEOUT = 30000;    // ms without any message -> device is gone
+const SKY_RADIUS_KM = 50;          // devices see each other within this distance
+const SKY_CELL_LAT = 0.5;          // grid cells of about 55 km; a device looks in its own and the 8 cells around it
+const SKY_CELL_LON = 0.8;
 const SKY_RELAY_TYPES = ['request', 'header', 'partition', 'partition-received', 'progress',
     'files-transfer-response', 'file-transfer-complete', 'message-transfer-complete', 'text',
     'display-name-changed', 'ws-chunk'];
@@ -144,13 +147,21 @@ class PeerJSConnection {
 
     // ---------- joining the room ----------
 
-    async _roomId(cityName) {
-        const normalizedCity = cityName.normalize('NFKC').trim().toLowerCase();
-        return PeerJSConnection._hash('skydrop-city:' + normalizedCity).slice(0, 16);
+    async _roomId(loc, di = 0, dj = 0) {
+        const i = Math.floor(loc.lat / SKY_CELL_LAT) + di;
+        const j = Math.floor(loc.lon / SKY_CELL_LON) + dj;
+        return PeerJSConnection._hash(`skydrop-geo:${i}:${j}`).slice(0, 16);
     }
 
-    _slotId(slot) {
-        return `skydrop-${this._room}-${slot}`;
+    static _distanceKm(a, b) {
+        const rad = Math.PI / 180;
+        const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+        return 12742 * Math.asin(Math.sqrt(h));
+    }
+
+    _slotId(slot, room = this._room) {
+        return `skydrop-${room}-${slot}`;
     }
 
     async _start() {
@@ -163,6 +174,13 @@ class PeerJSConnection {
             Events.fire('ws-connected');
             if (this._cityName && (!this._peer || this._peer.destroyed)) {
                 this._room = await this._roomId(this._cityName);
+                // neighbour cells: only dial those with a higher id, so each pair of devices connects once
+                this._neighborRooms = [];
+                for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+                    if (!di && !dj) continue;
+                    const room = await this._roomId(this._cityName, di, dj);
+                    if (room > this._room) this._neighborRooms.push(room);
+                }
                 await this._claimSlot(0);
                 console.log(`Skydrop: joined city room ${this._room} as slot ${this._slot}`);
                 this._scan();
@@ -687,7 +705,7 @@ class PeerJSConnection {
 
         // slots near the known ones are checked often; the rest only every 30 s,
         // so a device behind a gap is still found without flooding the PeerJS server
-        const known = Object.values(this._conns).map(conn => conn._skySlot ?? -1);
+        const known = Object.values(this._conns).filter(conn => !conn._skyNeighbor).map(conn => conn._skySlot ?? -1);
         const near = Math.max(this._slot, ...known) + 4;
         const upTo = SKY_SLOTS;
         this._farProbe = this._farProbe || {};
@@ -708,13 +726,31 @@ class PeerJSConnection {
             this._slotConns[slot] = conn;
             this._setupConn(conn, true);
         }
+
+        // neighbour cells: the first slots often, the rest every minute
+        (this._neighborRooms || []).forEach(room => {
+            for (let slot = 0; slot < SKY_SLOTS; slot++) {
+                const key = room + ':' + slot;
+                const existing = this._slotConns[key];
+                if (existing && (existing.open || Date.now() - existing._skyStarted < 8000)) continue;
+                if (Date.now() - (this._farProbe[key] || 0) < (slot < 3 ? 5000 : 60000)) continue;
+                this._farProbe[key] = Date.now();
+                if (existing) existing.close();
+                const conn = peer.connect(this._slotId(slot, room), {reliable: true, serialization: 'binary'});
+                if (!conn) continue;
+                conn._skyStarted = Date.now();
+                conn._skyNeighbor = true;
+                this._slotConns[key] = conn;
+                this._setupConn(conn, true);
+            }
+        });
     }
 
     // ---------- connections ----------
 
     _setupConn(conn, outgoing) {
         conn._skyOutgoing = outgoing;
-        conn.on('open', _ => conn.send({type: 'hello', info: this._myInfo(), slot: this._slot}));
+        conn.on('open', _ => conn.send({type: 'hello', info: this._myInfo(), slot: this._slot, loc: this._cityName}));
         conn.on('data', data => this._onData(conn, data));
         conn.on('close', _ => this._onConnClosed(conn));
         conn.on('error', err => console.warn('Skydrop: connection', err.type || err));
@@ -722,6 +758,8 @@ class PeerJSConnection {
 
     _onData(conn, msg) {
         if (!msg || typeof msg !== 'object') return;
+        // every message counts as a sign of life: during a big transfer the ping answers queue behind the file
+        conn._skyLastPong = Date.now();
 
         if (msg.type === 'hello') {
             this._onHello(conn, msg);
@@ -773,6 +811,13 @@ class PeerJSConnection {
     _onHello(conn, msg) {
         const info = msg.info;
         if (!info || !info.id || info.id === this._myId) {
+            conn.close();
+            return;
+        }
+        // only devices inside the 50 km circle
+        const loc = msg.loc;
+        if (this._cityName && loc && isFinite(loc.lat) && isFinite(loc.lon)
+            && PeerJSConnection._distanceKm(this._cityName, loc) > SKY_RADIUS_KM) {
             conn.close();
             return;
         }
