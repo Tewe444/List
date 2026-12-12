@@ -194,7 +194,7 @@
                         <p class="pair-code text-center" style="font-size:28px;letter-spacing:.15em;margin:8px 0 0">…</p>
                         <p class="global-pair-status font-subheading text-center" data-i18n-key="dialogs.global-pair-instructions" data-i18n-attrs="text"></p>
                         <form class="pair-code-form row center" style="gap:8px;margin-top:12px">
-                            <input class="pair-code-input" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="Code eingeben" style="width:150px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:transparent;color:inherit;text-align:center;font-size:18px">
+                            <div class="pair-code-digits"><input class="pair-code-digit" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Ziffer 1"><input class="pair-code-digit" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Ziffer 2"><input class="pair-code-digit" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Ziffer 3"><input class="pair-code-digit" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Ziffer 4"><input class="pair-code-digit" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Ziffer 5"><input class="pair-code-digit" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Ziffer 6"></div>
                             <button class="btn btn-rounded btn-grey" type="submit">Verbinden</button>
                         </form>
                     </div>
@@ -654,7 +654,8 @@
             <h3>Skydrop funktioniert nur mit JavaScript</h3>
         </x-noscript>
     </noscript>
-<div id="sky-version" aria-hidden="true">Skydrop v1.3.5</div>
+<div id="sky-version" aria-hidden="true">Skydrop v1.3.6</div>
 <style>#sky-version{position:fixed;left:12px;bottom:10px;z-index:100;font:12px/1 system-ui,sans-serif;color:rgba(255,255,255,.55);pointer-events:none;animation:sky-version-out .6s ease 3s forwards}@keyframes sky-version-out{to{opacity:0;visibility:hidden}}</style>
+<style>.pair-code-form{flex-direction:column;align-items:center}.pair-code-digits{display:flex;gap:6px}.pair-code-digit{width:38px;height:46px;padding:0;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;text-align:center;font-size:22px}.pair-code-digit:focus{outline:none;border-color:#4a8cff}</style>
 </body>
 </html>

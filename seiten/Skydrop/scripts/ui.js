@@ -1368,13 +1368,37 @@ class PairDeviceDialog extends Dialog {
         this.$qrCode.addEventListener('click', _ => this._copyPairUrl());
 
         this.$code = this.$el.querySelector('.pair-code');
-        this.$codeInput = this.$el.querySelector('.pair-code-input');
+        this.$digits = [...this.$el.querySelectorAll('.pair-code-digit')];
+        this.$digits.forEach(($d, i) => {
+            $d.addEventListener('input', _ => {
+                $d.value = $d.value.replace(/\D/g, '').slice(-1);
+                if ($d.value && i < 5) this.$digits[i + 1].focus();
+                if (this.$digits.every(x => x.value)) this._submitCode();
+            });
+            $d.addEventListener('keydown', e => {
+                e.stopPropagation();
+                if (e.key === 'Backspace' && !$d.value && i > 0) this.$digits[i - 1].focus();
+            });
+            $d.addEventListener('paste', e => {
+                e.preventDefault();
+                const pasted = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+                pasted.split('').forEach((c, k) => { if (this.$digits[k]) this.$digits[k].value = c; });
+                this.$digits[Math.min(pasted.length, 5)].focus();
+                if (this.$digits.every(x => x.value)) this._submitCode();
+            });
+        });
         Events.on('global-code-ready', e => this.$code.textContent = e.detail.slice(0, 3) + ' ' + e.detail.slice(3));
         this.$el.querySelector('.pair-code-form').addEventListener('submit', e => {
             e.preventDefault();
-            Events.fire('global-code-join', this.$codeInput.value);
-            this.$codeInput.value = '';
+            this._submitCode();
         });
+    }
+
+    _submitCode() {
+        const code = this.$digits.map(x => x.value).join('');
+        if (code.length !== 6) return;
+        this.$digits.forEach(x => x.value = '');
+        Events.fire('global-code-join', code);
     }
 
     hide() {

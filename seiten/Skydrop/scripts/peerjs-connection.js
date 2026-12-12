@@ -12,6 +12,14 @@
  * the sum of both devices' measurements is published as 'peer-ping' and used to place far devices on outer rings.
  */
 
+// several STUN servers plus two free TURN relays, so devices in different networks still connect
+const SKY_PEER_OPTIONS = {debug: 0, config: {iceServers: [
+    {urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478']},
+    {urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp'},
+    {urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'],
+        username: 'openrelayproject', credential: 'openrelayproject'}
+]}};
+
 const SKY_SLOTS = 16;              // max devices per city
 const SKY_SCAN_INTERVAL = 4000;    // ms between looking for new devices
 const SKY_PING_INTERVAL = 3000;    // ms between ping tests
@@ -173,7 +181,7 @@ class PeerJSConnection {
         if (this._globalPeer && !this._globalPeer.destroyed) return Promise.resolve();
 
         return new Promise((resolve, reject) => {
-            const peer = new peerjs.Peer(this._globalPeerId, {debug: 0});
+            const peer = new peerjs.Peer(this._globalPeerId, SKY_PEER_OPTIONS);
             this._globalPeer = peer;
             let opened = false;
 
@@ -193,6 +201,16 @@ class PeerJSConnection {
                 if (!opened) {
                     peer.destroy();
                     this._globalPeer = null;
+                    if (err.type === 'unavailable-id') {
+                        // the id is still held by another tab or a frozen page: wait once, then use a temporary id
+                        this._globalIdTries = (this._globalIdTries || 0) + 1;
+                        if (this._globalIdTries >= 2) {
+                            this._globalPeerId = localStorage.getItem('skydrop_global_peer_id')
+                                + '-' + Math.random().toString(36).slice(2, 7);
+                        }
+                        setTimeout(_ => this._claimGlobalPeer().then(resolve, reject), 1500);
+                        return;
+                    }
                     reject(err);
                 }
                 else if (err.type !== 'peer-unavailable') {
@@ -233,7 +251,7 @@ class PeerJSConnection {
     _openCodePeer(tries = 0) {
         this._closeCodePeer();
         const code = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
-        const peer = new peerjs.Peer('skydrop-code-' + code, {debug: 0});
+        const peer = new peerjs.Peer('skydrop-code-' + code, SKY_PEER_OPTIONS);
         this._codePeer = peer;
         peer.on('open', _ => Events.fire('global-code-ready', code));
         peer.on('connection', conn => {
@@ -257,10 +275,15 @@ class PeerJSConnection {
 
     _joinByCode(value) {
         const code = String(value || '').replace(/\D/g, '');
-        if (code.length !== 6 || !this._globalPeer || !this._globalPeer.open) {
+        if (code.length !== 6) {
             Events.fire('notify-user', Localization.getTranslation("notifications.global-pair-invalid"));
             return;
         }
+        if (!this._globalPeer || !this._globalPeer.open) {
+            Events.fire('notify-user', Localization.getTranslation("notifications.global-pair-offline"));
+            return;
+        }
+        Events.fire('notify-user', 'Verbinde …');
         const conn = this._globalPeer.connect('skydrop-code-' + code, {reliable: true, serialization: 'binary'});
         if (!conn) return;
         let done = false;
@@ -270,7 +293,7 @@ class PeerJSConnection {
             conn.close();
             Events.fire('notify-user', Localization.getTranslation("notifications.global-pair-failed"));
         };
-        const timer = setTimeout(fail, 10000);
+        const timer = setTimeout(fail, 15000);
         conn.on('close', fail);
         conn.on('data', msg => {
             if (done || !msg || msg.type !== 'invite') return;
@@ -619,7 +642,7 @@ class PeerJSConnection {
                 reject(new Error('network full'));
                 return;
             }
-            const peer = new peerjs.Peer(this._slotId(slot), {debug: 0});
+            const peer = new peerjs.Peer(this._slotId(slot), SKY_PEER_OPTIONS);
             let opened = false;
 
             peer.on('open', _ => {
