@@ -33,7 +33,7 @@ class PeerJSConnection {
         this._globalPeerId = localStorage.getItem('skydrop_global_peer_id') || PeerJSConnection._uuid();
         localStorage.setItem('skydrop_global_peer_id', this._globalPeerId);
         this._globalContacts = new Map();
-        this._globalConnecting = new Set();
+        this._globalConnecting = new Map(); // peerId -> time the dial started
 
         this._myId = sessionStorage.getItem('peer_id') || PeerJSConnection._uuid();
         sessionStorage.setItem('peer_id', this._myId);
@@ -44,6 +44,8 @@ class PeerJSConnection {
         Events.on('pagehide', _ => this._disconnect());
         Events.on('online', _ => this._start());
         Events.on('global-pair-initiate', _ => this._createGlobalInvite());
+        Events.on('global-code-join', e => this._joinByCode(e.detail));
+        Events.on('global-code-close', _ => this._closeCodePeer());
         Events.on('global-pair-join', e => this._joinGlobalInvite(e.detail));
         Events.on('global-pair-response', e => this._respondToGlobalInvite(e.detail));
         Events.on('global-remove-request', e => this._requestGlobalContactRemoval(e.detail));
@@ -183,7 +185,7 @@ class PeerJSConnection {
                 });
                 this._connectGlobalContacts();
                 clearInterval(this._globalContactTimer);
-                this._globalContactTimer = setInterval(_ => this._connectGlobalContacts(), 10000);
+                this._globalContactTimer = setInterval(_ => this._connectGlobalContacts(), 4000);
                 resolve();
             });
 
@@ -222,6 +224,60 @@ class PeerJSConnection {
         Events.fire('global-invite-ready', {
             peerId: this._globalPeerId,
             ...this._pendingInvite
+        });
+        this._openCodePeer();
+    }
+
+    // ---------- pairing with a 6-digit code ----------
+
+    _openCodePeer(tries = 0) {
+        this._closeCodePeer();
+        const code = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+        const peer = new peerjs.Peer('skydrop-code-' + code, {debug: 0});
+        this._codePeer = peer;
+        peer.on('open', _ => Events.fire('global-code-ready', code));
+        peer.on('connection', conn => {
+            conn.on('open', _ => {
+                if (this._pendingInvite) conn.send({type: 'invite', peerId: this._globalPeerId, ...this._pendingInvite});
+                setTimeout(_ => conn.close(), 3000);
+            });
+        });
+        peer.on('error', err => {
+            if (err.type === 'unavailable-id' && this._codePeer === peer && tries < 5) this._openCodePeer(tries + 1);
+        });
+        clearTimeout(this._codeTimer);
+        this._codeTimer = setTimeout(_ => this._closeCodePeer(), 5 * 60 * 1000);
+    }
+
+    _closeCodePeer() {
+        clearTimeout(this._codeTimer);
+        if (this._codePeer && !this._codePeer.destroyed) this._codePeer.destroy();
+        this._codePeer = null;
+    }
+
+    _joinByCode(value) {
+        const code = String(value || '').replace(/\D/g, '');
+        if (code.length !== 6 || !this._globalPeer || !this._globalPeer.open) {
+            Events.fire('notify-user', Localization.getTranslation("notifications.global-pair-invalid"));
+            return;
+        }
+        const conn = this._globalPeer.connect('skydrop-code-' + code, {reliable: true, serialization: 'binary'});
+        if (!conn) return;
+        let done = false;
+        const fail = _ => {
+            if (done) return;
+            done = true;
+            conn.close();
+            Events.fire('notify-user', Localization.getTranslation("notifications.global-pair-failed"));
+        };
+        const timer = setTimeout(fail, 10000);
+        conn.on('close', fail);
+        conn.on('data', msg => {
+            if (done || !msg || msg.type !== 'invite') return;
+            done = true;
+            clearTimeout(timer);
+            conn.close();
+            this._joinGlobalInvite(msg);
         });
     }
 
@@ -332,6 +388,7 @@ class PeerJSConnection {
                 return;
             }
             this._pendingInvite = null;
+            this._closeCodePeer();
             this._pendingGlobalConns.delete(conn.connectionId);
             this._activateGlobalConnection(conn, contact, conn._skyPendingInfo, false);
             Events.fire('global-contact-added', contact);
@@ -413,8 +470,10 @@ class PeerJSConnection {
             contacts.forEach(contact => this._globalContacts.set(contact.pairId, contact));
 
             contacts.forEach(contact => {
-                if (this._conns[contact.remotePeerId] || this._globalConnecting.has(contact.remotePeerId)) return;
-                this._globalConnecting.add(contact.remotePeerId);
+                const started = this._globalConnecting.get(contact.remotePeerId);
+                // a dial that never answered is retried after 8 s
+                if (this._conns[contact.remotePeerId] || (started && Date.now() - started < 8000)) return;
+                this._globalConnecting.set(contact.remotePeerId, Date.now());
                 const conn = this._globalPeer.connect(contact.remotePeerId, {
                     reliable: true,
                     serialization: 'binary'
@@ -430,7 +489,18 @@ class PeerJSConnection {
     _activateGlobalConnection(conn, contact, info, outgoing) {
         const peerId = contact.remotePeerId;
         const old = this._conns[peerId];
-        if (old && old !== conn) old.close();
+        if (old && old !== conn) {
+            // both sides dialed at once: both keep the connection dialed by the lower id
+            if (old.open && old._skyGlobal) {
+                const oldDialer = old._skyOutgoing ? this._globalPeerId : old.peer;
+                const newDialer = outgoing ? this._globalPeerId : conn.peer;
+                if (oldDialer < newDialer) {
+                    conn.close();
+                    return;
+                }
+            }
+            old.close();
+        }
 
         conn._skyPeerId = peerId;
         conn._skyPairId = contact.pairId;

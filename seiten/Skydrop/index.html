@@ -191,7 +191,12 @@
                 <div class="row center p-2">
                     <div class="column">
                         <div class="center key-qr-code pointer" data-i18n-key="dialogs.global-pair-qr" data-i18n-attrs="title"></div>
+                        <p class="pair-code text-center" style="font-size:28px;letter-spacing:.15em;margin:8px 0 0">…</p>
                         <p class="global-pair-status font-subheading text-center" data-i18n-key="dialogs.global-pair-instructions" data-i18n-attrs="text"></p>
+                        <form class="pair-code-form row center" style="gap:8px;margin-top:12px">
+                            <input class="pair-code-input" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="Code eingeben" style="width:150px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:transparent;color:inherit;text-align:center;font-size:18px">
+                            <button class="btn btn-rounded btn-grey" type="submit">Verbinden</button>
+                        </form>
                     </div>
                 </div>
                 <div class="center row-reverse btn-row wrap">
@@ -649,7 +654,7 @@
             <h3>Skydrop funktioniert nur mit JavaScript</h3>
         </x-noscript>
     </noscript>
-<div id="sky-version" aria-hidden="true">Skydrop v1.3.4</div>
+<div id="sky-version" aria-hidden="true">Skydrop v1.3.5</div>
 <style>#sky-version{position:fixed;left:12px;bottom:10px;z-index:100;font:12px/1 system-ui,sans-serif;color:rgba(255,255,255,.55);pointer-events:none;animation:sky-version-out .6s ease 3s forwards}@keyframes sky-version-out{to{opacity:0;visibility:hidden}}</style>
 </body>
 </html>

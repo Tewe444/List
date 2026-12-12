@@ -53,7 +53,7 @@
         "city-consent-allow": "Share my city",
         "city-consent-qr-only": "QR-only mode",
         "global-pair-title": "Connect worldwide",
-        "global-pair-instructions": "Have the other person scan this QR code. They must approve the connection.",
+        "global-pair-instructions": "The other person scans the QR code or enters the code and is connected right away.",
         "global-pair-qr_title": "Click to copy the private pairing link",
         "global-pair-request-title": "Pairing request",
         "global-pair-request-message": "{{name}} wants to connect with you worldwide.",

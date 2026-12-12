@@ -75,8 +75,11 @@ class Skydrop {
         Events.on('ws-connected', _ => this.evaluateUrlParams(), {once: true});
         // opened through a pairing QR code: connect directly, location is not needed
         const viaQr = new URLSearchParams(location.hash.substring(1)).has('global_peer');
+        // connect right away (pairing works without location); join the city room once chosen
+        const started = this.server.start(null);
         const cityName = viaQr ? null : await this.locationConsentDialog.chooseCity();
-        await this.server.start(cityName);
+        await started;
+        if (cityName) await this.server.start(cityName);
     }
 
     registerServiceWorker() {

@@ -1363,9 +1363,23 @@ class PairDeviceDialog extends Dialog {
         this.$pairDeviceHeaderBtn.addEventListener('click', _ => this._pairDeviceInitiate());
         Events.on('global-invite-ready', e => this._onGlobalInviteReady(e.detail));
         Events.on('global-contact-added', e => {
-            if (e.detail.isOwner && this.isShown()) this.hide();
+            if (this.isShown()) this.hide();
         });
         this.$qrCode.addEventListener('click', _ => this._copyPairUrl());
+
+        this.$code = this.$el.querySelector('.pair-code');
+        this.$codeInput = this.$el.querySelector('.pair-code-input');
+        Events.on('global-code-ready', e => this.$code.textContent = e.detail.slice(0, 3) + ' ' + e.detail.slice(3));
+        this.$el.querySelector('.pair-code-form').addEventListener('submit', e => {
+            e.preventDefault();
+            Events.fire('global-code-join', this.$codeInput.value);
+            this.$codeInput.value = '';
+        });
+    }
+
+    hide() {
+        super.hide();
+        Events.fire('global-code-close');
     }
 
     _pairDeviceInitiate() {
@@ -1386,6 +1400,7 @@ class PairDeviceDialog extends Dialog {
         });
         this.$qrCode.innerHTML = qr.svg();
         this.$status.textContent = Localization.getTranslation('dialogs.global-pair-instructions');
+        this.$code.textContent = '…';
         this.show();
     }
 

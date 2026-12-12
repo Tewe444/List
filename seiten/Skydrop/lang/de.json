@@ -20,7 +20,7 @@
         "city-consent-allow": "Stadt teilen",
         "city-consent-qr-only": "Nur QR-Code",
         "global-pair-title": "Weltweit verbinden",
-        "global-pair-instructions": "Die andere Person scannt diesen QR-Code und muss die Verbindung bestätigen.",
+        "global-pair-instructions": "Die andere Person scannt den QR-Code oder gibt den Code ein und ist sofort verbunden.",
         "global-pair-qr_title": "Klicken, um den privaten Kopplungslink zu kopieren",
         "global-pair-request-title": "Kopplungsanfrage",
         "global-pair-request-message": "{{name}} möchte sich weltweit mit dir verbinden.",
